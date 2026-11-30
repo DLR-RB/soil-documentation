@@ -1,7 +1,9 @@
 # Protobuf encoding
 
-This document describes the SOIL message encoding using [Google Protocol Buffers](https://protobuf.dev).
+This document specifies the SOIL message encoding using [Google Protocol Buffers](https://protobuf.dev).
 The corresponding message definitions can be found in [soil.proto](soil.proto).
+
+> There is currently no reference implementation of this encoding in the SOIL core libraries.
 
 ### Table of contents
 
@@ -45,14 +47,14 @@ All SOIL messages are encoded using the same protobuf message:
 
 ```proto
 message PbMessage {
-    MessageType message = 1;
+    PbMessageType type = 1;
     repeated string path = 2;
     optional double start_time = 3;
     optional double end_time = 4;
     optional uint32 count = 5;
     optional uint32 depth = 6;
     optional uint64 id = 7;
-    optional Tree data = 8;
+    optional PbTree data = 8;
 }
 ```
 
@@ -69,11 +71,12 @@ Data messages use the following fields of a [generic message](#message-structure
 |:--------|:------------------------------------------------------------------------|
 | `type`  | Set to `DATA`, see [message types](#message-types)                      |
 | `path`  | The top-level path of the transmitted `data`                            |
+| `start_time` | The timestamp of the message (currently unused, see [messages](../../Messages.md#data-message)) |
 | `count` | Total number of grouped messages, if `id` is set                        |
 | `id`    | A unique id to identify the message, for responses or to group messages |
 | `data`  | The transmitted data, encoded as a [tree](#tree)                        |
 
-Note that the fields `id`, and `count` can be `null`, in which case the respective field is not set.
+Note that the fields `start_time`, `id`, and `count` can be `null`, in which case the respective field is not set.
 
 ### Tree
 
@@ -152,12 +155,13 @@ The following fields of a [generic message](#message-structure) are used:
 | Field        | Description                                                    |
 |:-------------|:---------------------------------------------------------------|
 | `type`       | Set to `DELETE`, see [message types](#message-types)           |
+| `id`         | Requests an [acknowledgement](../../Messages.md#acknowledgements) once the deletion is completed |
 | `depth`      | The number of levels below `path` to include in the deletion   |
 | `start_time` | The start time of the interval to delete (exclusive)           |
 | `end_time`   | The end of the time interval to delete (inclusive)             |
 | `path`       | The top-level path for which data is deleted                   |
 
-Note that `depth`, `start_time` and `end_time` can be `null`, in which case the respective field is not set.
+Note that `id`, `depth`, `start_time` and `end_time` can be `null`, in which case the respective field is not set.
 
 ## Subscription inclusion messages
 

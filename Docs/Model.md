@@ -16,10 +16,16 @@ A SOIL `Value` is a piece of data that has one of the following types:
 | `String`   | A UTF-8 string value. The supported length is implementation-specific                                   |
 | `Data`     | Binary data. The supported length is implementation-specific                                            |
 | `Path`     | A list of strings representing a SOIL path                                                              |
-| `List`     | A list of `Value`s. Each element of the list can be an arbitrary value, including nested lists and maps |
-| `Map`      | A list of `Value`s keyed by strings. Each element associated with a key can be an arbitrary value       |
+| `List`     | An ordered list of `Value`s. Each element of the list can be an arbitrary value, including nested lists and maps |
+| `Map`      | An unordered collection of `Value`s keyed by strings. Each key exists only once, and the associated element can be an arbitrary value |
 
 The recursive structure with lists and maps allows values to represent arbitrarily complex data structures.
+
+While the value ranges are implementation-specific, it is recommended to support at least 64-bit signed integers and 64-bit IEEE 754 doubles (including NaN and infinity), so that values can be exchanged between different implementations without loss.
+
+SOIL has no boolean type. Booleans are represented as the `Integer` values `0` (`false`) and `1` (`true`), see the [FAQ](FAQ.md#why-are-booleans-not-a-primitive-type).
+
+If an encoded map contains the same key multiple times, then the last occurrence is used.
 
 ## Sample
 
@@ -31,14 +37,20 @@ A sample is the combination of a [Value](#value) with a timestamp.
 | `time`    | `Optional<Date>` | The timestamp associated with the `value`. An empty time implies the current time |
 
 The exact implementation and reference date of a timestamp is not defined by SOIL, and is chosen by the implementation or application.
+All standard [encodings](Encodings/Readme.md) represent timestamps as the seconds since January 1st, 1970 (UTC).
+
+A missing timestamp remains unset when samples are encoded and decoded, i.e. encodings don't replace it with the current time.
+Components receiving a sample without a timestamp may choose to set it to the current time, e.g. when storing the sample.
+When samples are sorted by time, samples without a timestamp are treated as having the timestamp "end of time", i.e. they are sorted after all samples with a timestamp.
 
 ## Sample Tree
 
 A sample tree is a recursive structure that contains samples, and is organized as a data tree.
 
-| Field      | Type                                | Description                                                                 |
-|:-----------|:------------------------------------|:----------------------------------------------------------------------------|
-| `samples`  | `Array<Sample>` | The samples at this node (may be empty)                                                         |
+| Field      | Type                      | Description                                                                           |
+|:-----------|:--------------------------|:--------------------------------------------------------------------------------------|
+| `samples`  | `Array<Sample>`           | The samples at this node (may be empty)                                               |
 | `children` | `Map<String, SampleTree>` | The child nodes below this node, indexed by their name (path component), may be empty |
 
 Each child is again defined as a `SampleTree`, so structures with an arbitrary number of levels are possible.
+Each child name exists only once in a node. If an encoded tree contains the same child name multiple times, then the last occurrence is used.

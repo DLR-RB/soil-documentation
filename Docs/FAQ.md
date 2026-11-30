@@ -19,11 +19,12 @@ It's also possible to transmit paths in messages as a single string with some se
 #### How do I prevent path collisions, when multiple components produce the same states?
 
 This will be a common consideration in more complex systems.
-It's **not** recommended to give every component a unique path prefix, so that values end up in a separate sub-tree of the data.
+It's recommended to give every component a unique path prefix, so that its values end up in a separate sub-tree of the data.
+The prefix should not be hard-coded into the component:
 You may instantiate your components with a connection to a configuration storage, where they might get the sub-path to use for their data.
 
 Another option is to consider each component like a storage device in Linux, which can be mounted in a file system in any directory, not just the root.
-Write small "adapters" in your system that interface with components, and redistribute the data in a different structure: A sensor could just publish a `temperature` state, which get's converted to `galley.temperature` by another component, and is finally put in a database as `habitat.galley.temperature`.
+Write small "adapters" in your system that interface with components, and redistribute the data in a different structure: A sensor could just publish a `temperature` state, which gets converted to `galley.temperature` by another component, and is finally put in a database as `habitat.galley.temperature`.
 Each layer adds context, which the contained primitive components don't need to know about.
 
 #### Why are `Integer` and `Double` not combined into a `Numeric` type?
@@ -47,8 +48,8 @@ It's recommended to either use human-readable strings, which are required for di
 
 #### How does a component advertise commanding possibilities?
 
-A component can subcribe to specific states via subscription requests.
-A subscription indicates "I'm interested in this data, and I will act on it", which is precicely what commands describe as well.
+A component can subscribe to specific states via subscription requests.
+A subscription indicates "I'm interested in this data, and I will act on it", which is precisely what commands describe as well.
 In many systems you will also know before deployment which inputs are possible, e.g. through documentation.
 
 #### How does a component indicate the outputs it can provide?
@@ -67,6 +68,9 @@ That's a mechanism that was considered, but it was decided against it.
 
 #### Acknowledgements
 
-There are no explicit acknowledgements in SOIL, since the transport layer is assumed to deliver all messages, and retransmission / quality of service should be handled there.
-It is however possible to use data messages as acknowledgements, if absolutely necessary.
-If a component receives a value message containing a `request` field that is not a response to a request made by itself, then it could respond with a value message containing the `path` of the received message, with the `time` field set to the current time, but without any additional data.
+SOIL doesn't require acknowledgements, since the transport layer is assumed to deliver all messages, and retransmission / quality of service should be handled there.
+Components may however support acknowledgements, to confirm that a message has been processed (e.g. that data was stored).
+If a component receives a data message containing an `id` that is not a response to a request made by itself, or a deletion message containing an `id`,
+then it can respond with a data message containing the `path` and `id` of the received message, but without any data.
+The acknowledgement may contain a `time` to indicate when the message was processed.
+See [Messages.md](Messages.md#acknowledgements) for details.
