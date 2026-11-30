@@ -36,7 +36,7 @@ It is assumed that the transport layer ensures the [integrity](Messages.md#data-
 
 The receiver buffers the incoming bytes, and extracts frames with the following steps:
 
-1. Search the buffer for the `SYNC` sequence. If it isn't found, then all buffered bytes are discarded.
+1. Search the buffer for the `SYNC` sequence. If it isn't found, then the buffered bytes are discarded, except for the last bytes that match the start of the `SYNC` sequence (e.g. a trailing `AA` for the default sync bytes). These bytes may be the start of a frame that continues in the next received data.
 2. Discard all bytes before the `SYNC` sequence.
 3. Wait until the `SYNC` sequence and `LENGTH` are available, and read `LENGTH`.
 4. If `LENGTH` exceeds the maximum payload length, then the `SYNC` sequence is not the start of a valid frame. Discard its first byte, and continue with step 1.
@@ -49,6 +49,9 @@ If the receiver loses synchronization (e.g. after it started receiving in the mi
 The message decoding will then most likely fail, and the receiver resynchronizes with the following frames.
 
 It is recommended to use a receive buffer that can hold at least two frames of the maximum length.
+The receiver must not overwrite buffered bytes of an incomplete frame when new data arrives.
+If more data is received than fits into the buffer, then it is processed in parts:
+After all complete frames are extracted, the buffer contains less than one frame, so that there is always space for the next part.
 
 ### Example
 
