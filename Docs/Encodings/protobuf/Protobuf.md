@@ -64,7 +64,7 @@ message PbMessage {
     optional double end_time = 4;
     optional uint64 count = 5;
     optional uint64 depth = 6;
-    optional uint64 id = 7;
+    optional int64 id = 7;
     optional PbTree data = 8;
 }
 ```
@@ -79,8 +79,14 @@ The fields correspond to the [message fields](../../Messages.md#message-fields) 
 | `end_time`     | `end`         | [Timestamp](#timestamp)                          |
 | `count`        | `count`       | Unsigned integer                                 |
 | `depth`        | `depth`       | Unsigned integer                                 |
-| `id`           | `id`          | Unsigned integer                                 |
+| `id`           | `id`          | Signed 64-bit integer                            |
 | `data`         | `data`        | [Tree](#tree), only used in data messages        |
+
+The `id` is encoded as `int64`, i.e. as a varint of its two's complement bit pattern, like in the [binary encoding](../Binary.md#header-fields).
+Negative ids are therefore always encoded with 10 bytes.
+
+> The allowed value range for `id`, `count` and `depth` can differ depending on the platform, implementation and encoding.
+> Applications are encouraged to use small, positive values for requests, and to check the compatibility of connected nodes (see [value ranges](../../Messages.md#message-fields)).
 
 > Most fields are declared `optional`: Not setting the field indicates a `null` value,
 > which is an important feature for the different message types.

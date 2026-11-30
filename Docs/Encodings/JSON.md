@@ -548,6 +548,7 @@ The `id` field can be used with the following messages:
 | [Request message](#request-messages) | The id of the request, to associate the responses with                                                                       |
 
 The field is optional. If it is not present, then no id is used.
+The id is a signed integer, and may be negative.
 Requests without an id produce responses without an id.
 Data messages without an id can be further processed without waiting for other messages.
 
@@ -603,9 +604,12 @@ The following rules apply to all messages:
   - Integers are 64-bit signed values. Integer values outside of this range are clamped to the smallest or largest value.
     Integers with a fractional part or exponent are accepted if they represent a whole number, e.g. `3.0` or `1e2`.
   - Doubles are 64-bit IEEE values. Numbers too large for a double are decoded as infinity, and precision may be lost.
+  - `id` is a 64-bit signed value, and is clamped in the same way as integer values.
   - `count` and `depth` are clamped in the same way as integer values, and negative values are treated as zero.
   - Note that many JSON implementations (e.g. JavaScript) represent all numbers as doubles,
     so integers with a magnitude larger than 2^53 may lose precision when processed by such systems.
+  - The allowed value range for `id`, `count` and `depth` can differ depending on the platform and implementation.
+    Applications are encouraged to use small, positive values for requests, and to check the compatibility of connected nodes (see [value ranges](../Messages.md#message-fields)).
 - **Duplicate fields:** If a field appears multiple times in an object, then the last occurrence is used.
 - **Booleans:** Booleans are only valid as values, where they are decoded as integers (see [Value](#value)).
 

@@ -127,7 +127,7 @@ message PbMessage {
     optional uint64 depth = 6;
 
     // The id of the message
-    optional uint64 id = 7;
+    optional int64 id = 7;
 
     // The data transmitted for the path
     optional PbTree data = 8;

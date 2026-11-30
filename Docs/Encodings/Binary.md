@@ -96,6 +96,9 @@ Negative ids are therefore always encoded with 9 bytes.
 `COUNT` and `DEPTH` are unsigned. Senders encode negative values as `0`.
 Values that are too large for the receiver are clamped to the largest supported value.
 
+> The allowed value range for `ID`, `COUNT` and `DEPTH` can differ depending on the platform, implementation and encoding.
+> Applications are encouraged to use small, positive values for requests, and to check the compatibility of connected nodes (see [value ranges](../Messages.md#message-fields)).
+
 All header fields can be used with every message type, even if they currently have no meaning for that type, e.g. a `DEPTH` in a data message.
 Encoders write every field that is set, and decoders read every field that is present, regardless of the message type.
 Since the presence of each field is indicated by the header, such messages can always be decoded without ambiguity,

@@ -20,6 +20,7 @@ In this document, the following data types are used:
 - `Map<K,V>`: A mapping of keys of type `K` to values of type `V`. Each key only exists once. May contain an arbitrary number of key-value pairs, and may be empty.
 - `Date`: A representation of a point in time. Includes date and time information.
 - `UInt`: An unsigned integer number. May be zero, but not negative. The allowed value range depends on the implementation.
+- `Int`: A signed integer number. May be negative. The allowed value range depends on the implementation.
 
 ## Message types
 
@@ -47,13 +48,15 @@ The purpose of a field depends on the message type, e.g. `time` is the start of 
 | `end`   | `Optional<Date>`          | Request and deletion messages                |
 | `count` | `Optional<UInt>`          | Data and request messages                    |
 | `depth` | `Optional<UInt>`          | Request, deletion and subscription messages  |
-| `id`    | `Optional<UInt>`          | Data, request and deletion messages          |
+| `id`    | `Optional<Int>`           | Data, request and deletion messages          |
 
 Fields that are not used by a message type should not be sent, and are ignored by the receiver.
 The details of each field are described with the message types below.
 
 Some general rules apply to all messages:
-- **Negative numbers:** `count` and `depth` can't be negative. If an encoding allows negative numbers for these fields, then they are treated as `0`.
+- **Negative numbers:** `count` and `depth` can't be negative, while `id` may be negative. If an encoding allows negative numbers for these fields, then they are treated as `0`.
+- **Value ranges:** The allowed value range for `id`, `count` and `depth` can differ depending on the platform, implementation and [encoding](Encodings/Readme.md).
+  Applications are encouraged to use small, positive values for requests, and to check the compatibility of connected nodes.
 - **Duplicate entries:** If an encoded message contains the same key multiple times (e.g. a child name of a tree, or a key of a map value), then the last occurrence is used.
 
 ## Data message
@@ -67,7 +70,7 @@ A data message has the following fields:
 | `data`    | `Optional<SampleTree>`     | The data being transmitted. Defaults to an empty tree                                      |
 | `time`    | `Optional<Date>`           | The timestamp of the message itself, see below                                             |
 | `count`   | `Optional<UInt>`           | The total number of messages sent in response to the request identified by `id`            |
-| `id`      | `Optional<UInt>`           | The id of the request to which this message responds, or a request for an [acknowledgement](#acknowledgements) |
+| `id`      | `Optional<Int>`            | The id of the request to which this message responds, or a request for an [acknowledgement](#acknowledgements) |
 
 The `data` field consists of a sample tree, as defined in the [Data Model](Model.md).
 
@@ -91,7 +94,7 @@ A request message has the following fields:
 | `end`     | `Optional<Date>` | The end date of the interval (inclusive). End of time is assumed if omitted                                       |
 | `count`   | `Optional<UInt>` | The maximum number of samples to include for each node in the tree. All matching samples are returned if omitted. |
 | `depth`   | `Optional<UInt>` | The number of levels below the path to include. All values of the sub-tree are requested if omitted.              |
-| `id`      | `Optional<UInt>` | The request id to identify the response(s)                                                                        |
+| `id`      | `Optional<Int>`  | The request id to identify the response(s)                                                                        |
 
 ### Depth
 
@@ -148,7 +151,7 @@ The same rules for the [depth](#depth) and the [interval](#range-intervals-and-l
 | `time`    | `Optional<Date>` | The start date of the interval (exclusive). Beginning of time is assumed if omitted.                 |
 | `end`     | `Optional<Date>` | The end date of the interval (inclusive). End of time is assumed if omitted                          |
 | `depth`   | `Optional<UInt>` | The number of levels below the path to delete. All values of the sub-tree are deleted if omitted.    |
-| `id`      | `Optional<UInt>` | A request for an [acknowledgement](#acknowledgements) once the deletion is completed                 |
+| `id`      | `Optional<Int>`  | A request for an [acknowledgement](#acknowledgements) once the deletion is completed                 |
 
 ## Acknowledgements
 
