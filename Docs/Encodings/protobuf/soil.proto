@@ -1,25 +1,34 @@
 syntax = "proto3";
 
+package soil;
+
 // The type of the transmitted message
 enum PbMessageType {
 
-    // A message containing data (default if absent)
+    // Transmit a tree for a path (default if absent)
     DATA = 0;
 
-    // A request for data
+    // Request a tree, including history
     REQUEST = 1;
 
-    // A request to delete data
+    // Delete parts of a tree, including history
     DELETE = 2;
 
-    // Request future updates for a path
+    // Request future updates for a path or tree
     SUBSCRIPTION_INCLUDE = 3;
 
-    // Exclude a path from future updates
+    // Stop future updates for a path or tree
     SUBSCRIPTION_EXCLUDE = 4;
 
-    // Remove subscription rules for a path
+    // Clear subscription rules for a path or tree
     SUBSCRIPTION_CLEAR = 5;
+}
+
+// The marker for a SOIL null value
+enum PbNull {
+
+    // The only possible value
+    NULL_VALUE = 0;
 }
 
 // A SOIL path
@@ -28,7 +37,7 @@ message PbPath {
     repeated string components = 1;
 }
 
-// A sample value, identical to the definition in PbSample, used in PbList and PbMap
+// A value, identical to the definition in PbSample, used in PbList and PbMap
 message PbValue {
     oneof value {
         sint64 integer = 2;
@@ -38,6 +47,7 @@ message PbValue {
         PbPath path = 6;
         PbList list = 7;
         PbMap map = 8;
+        PbNull null = 9;
     }
 }
 
@@ -57,7 +67,7 @@ message PbSample {
     // The UTC timestamp of the sample (seconds since 1970)
     optional double time = 1;
 
-    // The value of the sample
+    // The value of the sample (exactly one field must be set)
     oneof value {
         // An integer value
         sint64 integer = 2;
@@ -79,6 +89,9 @@ message PbSample {
 
         // A map value
         PbMap map = 8;
+
+        // A null value
+        PbNull null = 9;
     }
 }
 
@@ -101,17 +114,17 @@ message PbMessage {
     // The top-level path
     repeated string path = 2;
 
-    // The start time for requests (UTC seconds since 1970)
+    // The timestamp of a data message, or the start time for requests and deletions (UTC seconds since 1970)
     optional double start_time = 3;
 
-    // The end time for requests (UTC seconds since 1970)
+    // The end time for requests and deletions (UTC seconds since 1970)
     optional double end_time = 4;
 
     // The number of messages, or a maximum count
-    optional uint32 count = 5;
+    optional uint64 count = 5;
 
     // The number of levels to target
-    optional uint32 depth = 6;
+    optional uint64 depth = 6;
 
     // The id of the message
     optional uint64 id = 7;

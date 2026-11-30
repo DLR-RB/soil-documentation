@@ -31,5 +31,5 @@ There are two variants:
   This is useful if the type is known from another source, e.g. a database column.
   The type must then be provided when decoding, and the content is always decoded as the given type.
 
-Value encodings are currently defined for [JSON](JSON.md#value-encoding), [Compact JSON](Compact%20JSON.md#value-encoding), and [Binary](Binary.md#value-encoding).
+Value encodings are currently defined for [JSON](JSON.md#value-encoding), [Compact JSON](Compact%20JSON.md#value-encoding), [Binary](Binary.md#value-encoding), and [Protobuf](protobuf/Protobuf.md#value-encoding).
 As with messages, decoders reject data that isn't a valid value of the expected type, including additional data after the encoded value.
