@@ -25,6 +25,7 @@ This document describes the binary encoding format implemented in the SOIL core 
   - [VarInt](#varint)
   - [ZigZag VarInt](#zigzag-varint)
 - [Decoding rules](#decoding-rules)
+  - [Deterministic encoding](#deterministic-encoding)
 - [Examples](#examples)
 - [Value encoding](#value-encoding)
 
@@ -154,6 +155,9 @@ It is followed by these fields:
 The extended counts are only needed for tree nodes that have 15 or more samples or children.
 They will thus rarely be needed, so that the header of most nodes is a single byte.
 
+Senders should write the samples of a node sorted by timestamp, with the oldest sample first, but this is not required.
+Receivers accept samples in any order.
+
 > An empty tree is encoded as `00`. A tree with only one sample simplifies to `01 | SAMPLE`.
 
 ### Child
@@ -169,9 +173,10 @@ They will thus rarely be needed, so that the header of most nodes is a single by
 | `NAME` | [String](#value)    | The name of the child                    |
 | `TREE` | [Tree](#tree)       | The data of the child                    |
 
-Senders write the children sorted by name, so that the encoding is deterministic.
+Senders should write the children sorted by name, so that the encoding is deterministic (see [deterministic encoding](#deterministic-encoding)).
 Receivers accept children in any order.
 If a name appears multiple times in a node, then the last child is used.
+Names that are [equivalent](#decoding-rules) may be treated as the same name.
 
 ### Sample
 
@@ -320,8 +325,9 @@ Elements of lists and maps are tagged values, i.e. the [value type](#value-type)
 | Map       | `7`                         | Entry count as [VarInt](#varint), followed by the entries as `KEY + TYPE + CONTENT`, where `KEY` is a `String` |
 
 Doubles can be any IEEE value, including NaN and infinity.
-Senders write map entries sorted by key, so that the encoding is deterministic.
+Senders should write map entries sorted by key, so that the encoding is deterministic (see [deterministic encoding](#deterministic-encoding)).
 Receivers accept entries in any order. If a key appears multiple times, then the last entry is used.
+Keys that are [equivalent](#decoding-rules) may be treated as the same key.
 
 Examples:
 
@@ -357,6 +363,9 @@ Other numbers are reserved, and values with unknown types are rejected.
 
 A timestamp is the number of seconds since January 1st, 1970 (UTC), encoded as a 64-bit IEEE 754 double in big endian byte order.
 Non-finite timestamps (NaN and infinity) are not allowed.
+
+Implementations may represent timestamps with a different type internally, so that timestamps may be rounded slightly when they are decoded.
+A decoded and re-encoded timestamp is therefore not guaranteed to have the same bytes as the original.
 
 ### VarInt
 
@@ -456,8 +465,17 @@ The following rules apply to all messages:
 - **Truncated data:** Messages that end before all fields are read are rejected.
 - **Trailing data:** Messages with additional bytes after the end of the message are rejected.
 - **Counts:** The counts of strings, data, paths, lists, maps, samples and children can't be larger than the number of remaining bytes, since each element requires at least one byte. Larger counts are rejected.
-- **Nesting:** Receivers may limit the nesting depth of trees, lists and maps, to prevent excessive resource usage. The SOIL core libraries reject messages with more than 512 levels.
+- **Nesting:** Receivers may limit the nesting depth of trees, lists and maps, to prevent excessive resource usage. The limit and how levels are counted depend on the implementation and platform, and messages exceeding it are rejected.
 - **Strings:** Senders must write valid UTF-8. Receivers replace invalid byte sequences with the replacement character (`U+FFFD`).
+- **Equivalent strings:** Implementations may treat strings as equal if they are equivalent (e.g. Unicode canonical equivalence), even if their bytes differ. Such map keys and child names are then handled as [duplicates](#child).
+- **Integers:** Integer values, ids, counts and depths that are too large for the receiver may be clamped to the supported range.
+
+### Deterministic encoding
+
+Deterministic encoding is encouraged, but not required.
+Senders should sort children, map entries and samples as described above, and use the shortest possible encoding for each [VarInt](#varint).
+Receivers must not rely on a particular order or on the shortest encoding, and accept any valid message.
+Due to the rules above (e.g. rounded timestamps or equivalent strings), decoding and re-encoding a message may not produce the original bytes.
 
 ## Examples
 
