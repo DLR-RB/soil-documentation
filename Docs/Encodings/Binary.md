@@ -1,6 +1,6 @@
 # Binary Encoding
 
-This document describes the binary encoding format implemented in the SOIL core libraries.
+This document specifies the binary encoding of SOIL messages.
 
 ### Table of contents
 
@@ -81,7 +81,7 @@ The header is followed by the fields in this order:
 
 | Field   | Encoding                  | Currently used by                                                                       |
 |:--------|:--------------------------|:----------------------------------------------------------------------------------------|
-| `ID`    | [VarInt](#varint)         | [Data](#data-messages), [Request](#request-messages)                                    |
+| `ID`    | [VarInt](#varint)         | [Data](#data-messages), [Request](#request-messages), [Delete](#data-deletion-messages) |
 | `COUNT` | [VarInt](#varint)         | [Data](#data-messages), [Request](#request-messages)                                    |
 | `DEPTH` | [VarInt](#varint)         | All messages except [data messages](#data-messages)                                     |
 | `TIME`  | [Timestamp](#timestamp)   | [Data](#data-messages), [Request](#request-messages), [Delete](#data-deletion-messages) |
@@ -96,7 +96,10 @@ Negative ids are therefore always encoded with 9 bytes.
 `COUNT` and `DEPTH` are unsigned. Senders encode negative values as `0`.
 Values that are too large for the receiver are clamped to the largest supported value.
 
-All header fields can be used with every message type, even if they currently have no meaning for that type, e.g. an `ID` in a deletion message.
+> The allowed value range for `ID`, `COUNT` and `DEPTH` can differ depending on the platform, implementation and encoding.
+> Applications are encouraged to use small, positive values for requests, and to check the compatibility of connected nodes (see [value ranges](../Messages.md#message-fields)).
+
+All header fields can be used with every message type, even if they currently have no meaning for that type, e.g. a `DEPTH` in a data message.
 Encoders write every field that is set, and decoders read every field that is present, regardless of the message type.
 Since the presence of each field is indicated by the header, such messages can always be decoded without ambiguity,
 and encoders and decoders don't need to change if the fields are used by more message types in the future.
@@ -239,7 +242,7 @@ These messages are used to request the deletion of data from supported nodes.
 | Field          | Description                                                                            |
 |:---------------|:---------------------------------------------------------------------------------------|
 | `MESSAGE_TYPE` | `2`, see [message types](#message-types)                                               |
-| `ID`           | Currently unused, see [header fields](#header-fields)                                  |
+| `ID`           | Requests an [acknowledgement](../Messages.md#acknowledgements) once the deletion is completed |
 | `COUNT`        | Currently unused, see [header fields](#header-fields)                                  |
 | `DEPTH`        | The number of levels below `PATH` to include in the deletion. Missing: Infinite depth  |
 | `TIME`         | The start time of the interval to delete (exclusive). Missing: Beginning of time       |

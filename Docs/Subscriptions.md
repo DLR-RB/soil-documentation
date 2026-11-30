@@ -35,24 +35,23 @@ It's possible to specify a `depth` for inclusions and exclusions, which will lim
 A component including `a` with `depth = 1` will receive updates to `a`, `a.b`, and `a.c`, but not for `a.b.c`.
 A depth of `0` will only target the exact path, but no sub-elements of it.
 If no depth is specified, then the whole sub-tree of the path will be considered.
-The same rule applies for exlusions, and for removing rules.
+The same rule applies for exclusions, and for removing rules.
 
 ### Composing subscriptions
 
 Combining subscriptions and exclusions allows the creation of complex requests tailored to the needs of the component, while minimizing data transfer and processing.
 
 Inclusions and exclusions can be combined according to some simple rules:
-- The path is traversed from bottom to top (evaluting `a.b.c` before `a.b` before `a`)
+- The path is traversed from bottom to top (evaluating `a.b.c` before `a.b` before `a`)
 - Lower-level rules override higher level rules (an exclusion for `a.b` overrides the inclusion of `a`)
-- Shallower depths override higher depths (an inclusion of `a.b` with `depth = 1` overrides an exclusion with `depth = 2`)
-- Exclusions override inclusions with the same depth (including `a.b` and excluding `a.b` will exclude it)
+- Shallower depths override higher depths (an inclusion of `a.b` with `depth = 1` overrides an exclusion with `depth = 2`, so `a.b.c` is included, but `a.b.c.d` is excluded)
+- A rule replaces an earlier rule for the same path and depth (including `a.b` and then excluding `a.b` will exclude it, while excluding and then including it will include it)
 
 > Multiple inclusions and exclusions can exist for the same path (e.g. including to all of `a`, but excluding `a` with `depth = 1`)
 
 ## Responses to subscription requests
 
-The component receiving the subscription and exclusion requests will only respond to the request if the `request` field is set,
-in which case it sends an empty value message with the received path and request id.
-Other messages are only sent when new data arrives.
+Components currently don't respond to subscription messages.
+Data messages are only sent when new data arrives.
 
 The current values at the time of the subscription will not be transmitted automatically, but can be requested separately (note that exclusions are not considered when requesting trees).

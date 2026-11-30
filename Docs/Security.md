@@ -14,7 +14,7 @@
 ## Access control
 
 Can be handled by `SOIL`, see the [access control documentation](Access%20control.md).
-Note that if the data tree must be restricted appropriately if authentication information is also stored there.
+Note that the data tree must be restricted appropriately if authentication information is also stored there.
 
 ## Denial of service
 
@@ -37,3 +37,14 @@ As with any software (concept), there may be security flaws present in both the 
 - never treating data as code
 - performing strict validations on inputs
 - providing good documentation to minimize implementation errors
+
+## Input validation
+
+Received messages are untrusted input, and decoders should reject invalid data instead of attempting to interpret it.
+It is recommended that implementations:
+- reject unknown message types and value types
+- reject data following the end of an encoded message or value
+- limit the nesting depth of trees, lists and maps, to prevent stack overflows
+- check element counts and lengths against the remaining data before allocating memory
+- reject non-finite timestamps
+- limit the size of messages and frames, see [framing](Framing.md)

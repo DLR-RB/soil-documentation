@@ -122,8 +122,9 @@ These messages are described in more detail in [Messages.md](Docs/Messages.md).
 
 ### Encodings
 
-There are a few standardizes message encodings available for SOIL.
+There are a few standardized message encodings available for SOIL.
 These are described in [Encodings](Docs/Encodings/Readme.md).
+For transport layers that only provide a stream of bytes, a [framing](Docs/Framing.md) is used to separate the encoded messages.
 
 #### Access control
 

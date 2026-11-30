@@ -22,8 +22,9 @@ There are therefore no restrictions on the content of paths.
 
 #### Path component
 
-The building block of a `path`. In most `SOIL` systems a path component will be a string, so that a path could be `["some", "unique", "path"]`.
-Other systems have similar concepts, except that a path component is allowed to be completely arbitrary within the limits of the defined type, e.g. a string path component can contain any characters, including common delimiters like `/` or `.`.
+The building block of a `path`. All current `SOIL` implementations and encodings use strings as path components, so that a path could be `["some", "unique", "path"]`.
+A path component can contain any characters, including common delimiters like `/` or `.`, which have no special meaning in `SOIL`.
+Theoretically, `SOIL` systems could also use other types for path components (e.g. integers), but this is not supported by any current implementation.
 
 #### Output
 
@@ -40,11 +41,11 @@ A logic (block) is a SOIL component that transforms data from [inputs](#input) t
 
 #### Value
 
-A value is a single piece of information located at a [path](#path). It can have one of several primitive types, such as `Int`, `String`, `Double`, `Data`, `Path`, or `Null`.
+A value is a single piece of information located at a [path](#path). It has one of the types `Null`, `Integer`, `Double`, `String`, `Data`, `Path`, `List`, or `Map`, see the [data model](Model.md#value).
 
 #### Timestamp
 
-A timestamp is associated with a [value](#value), denoting the time of its creation. In most implementations, it is represented as a UTC timestamp, or as seconds since 1970.
+A timestamp is associated with a [value](#value), denoting the time of its creation. All standard [encodings](#encoding) represent it as the seconds since January 1st, 1970 (UTC). A timestamp may be absent, which implies the current time (see [data model](Model.md#sample)).
 
 #### Sample
 
@@ -75,6 +76,33 @@ A storage is a combination of a [receiver](#receiver) and a [provider](#provider
 
 An observable provides subscription services, by allowing a [receiver](#receiver) to subscribe to specific [paths](#path) for future updates.
 
+#### Subscription
+
+A subscription is the set of [inclusion](#inclusion) and [exclusion](#exclusion) rules that a component has sent to an [observable](#observable).
+It determines which future updates the observable sends to the component. See [Subscriptions.md](Subscriptions.md).
+
+#### Inclusion
+
+A subscription rule that adds a [path](#path) (and optionally the sub-tree below it, up to a [depth](#depth)) to a [subscription](#subscription).
+
+#### Exclusion
+
+A subscription rule that removes a [path](#path) (and optionally the sub-tree below it, up to a [depth](#depth)) from a [subscription](#subscription).
+
+#### Depth
+
+The number of levels below a [path](#path) that are targeted by a request, deletion, or subscription rule.
+A depth of `0` targets only the path itself, while a missing depth targets the full sub-tree.
+
+#### Request id
+
+An optional number (`id`) included in a [message](#message), used to associate responses or [acknowledgements](#acknowledgement) with the original message.
+
+#### Acknowledgement
+
+An empty data message with the path and `id` of a received message, sent to confirm that the message has been processed.
+Acknowledgements are optional, see [Messages.md](Messages.md#acknowledgements).
+
 #### Connection
 
 A connection provides data transmission between two `SOIL` components, like a [receiver](#receiver) and a [transmitter](#transmitter). Connections can be realized over many different transport layers. There are message connections that transport `SOIL` messages, while others transport the [encoded](#encoding) messages, or even a binary stream containing [frames](#framing).
@@ -89,6 +117,11 @@ There are different types of messages, as documented in [Messages.md](Messages.m
 An encoding is used to represent [messages](#message) as binary data.
 There are a few standard encodings provided by SOIL, such as [JSON](Encodings/JSON.md) or [Protobuf](Encodings/protobuf/Protobuf.md), but custom encodings are also possible.
 
+#### Value encoding
+
+A value encoding represents a single [value](#value) as binary data, independent of messages, e.g. to store it in files or databases.
+See [Encodings](Encodings/Readme.md#value-encodings).
+
 #### Framing
 
-Framing is needed for [connections](#connection) where the underlying transport layer only provides a binary stream (without message boundaries), like a TCP socket. The framing is applied around [encoded](#encoding) messages to ensure that they can be detected in the stream.
+Framing is needed for [connections](#connection) where the underlying transport layer only provides a binary stream (without message boundaries), like a TCP socket. The framing is applied around [encoded](#encoding) messages to ensure that they can be detected in the stream, see [Framing.md](Framing.md).

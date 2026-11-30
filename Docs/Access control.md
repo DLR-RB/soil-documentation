@@ -1,7 +1,5 @@
 # Access control
 
-TODO: Include data deletion
-
 `SOIL` is capable of simple but powerful access control mechanisms due to the tree structure of the data.
 
 The main philosophy of access restrictions is:
@@ -26,11 +24,11 @@ A suggestion for more complex scenarios can be found [below](#complex-access-api
 
 ## Incoming values
 
-A component that receives a [value message](Messages.md#value-message) calls `canRead()` with the component id (determined by the transport layer) and the `path` within the message.
+A component that receives a [data message](Messages.md#data-message) calls `canWrite()` with the component id (determined by the transport layer) and the `path` within the message.
 If the result is `true`, then the sample can be saved (or forwarded).
 If the write request is rejected, then the component discards the message.
 
-If the received message contains a `request` id, then an acknowledgement is sent as if the data was saved (in accordance with the main philosophy above).
+If the received message contains an `id` and the component supports [acknowledgements](Messages.md#acknowledgements), then an acknowledgement is sent as if the data was saved (in accordance with the main philosophy above).
 Note that it's not possible to fully hide the missing write permissions from other components:
 They can request historic values to check if their data was actually stored.
 This could only be prevented by saving all illegitimate writes separately, and provide them to the restricted component if needed.
@@ -38,13 +36,23 @@ This would be a major effort with an increased attack surface for denial-of-serv
 
 It's also possible to implement clients that only save received values if they are in response to a request.
 
-> The `canRead` function may be extended with a `wasRequested` argument.
+> The `canWrite` function may be extended with a `wasRequested` argument.
 
 ## Value requests
 
 For received requests for values, the component should call `canRead()` for all paths that are part of the response,
 and limit the transmitted values to those that are allowed.
-If the restrictions cause the responses to be empty, and a `request` id was set, then the component should respond with an empty message of the requested root path.
+If the restrictions cause the responses to be empty, and an `id` was set, then the component should respond with an empty message of the requested root path.
+
+## Data deletion
+
+A component that receives a [deletion message](Messages.md#data-deletion-message) calls `canWrite()` for all paths affected by the deletion,
+and only deletes the data that the component is allowed to modify.
+Unauthorized parts of the deletion are silently skipped, and no failures are reported back to the requesting component.
+If the message contains an `id` and the component supports [acknowledgements](Messages.md#acknowledgements), then the acknowledgement is sent as if the full deletion was performed.
+
+As with incoming values, the restriction can't be fully hidden:
+If the requesting component has read access to the data that should be deleted, then it can request the data afterwards to check if the deletion was successful.
 
 ## Subscriptions
 
