@@ -120,7 +120,7 @@ Data messages are used to transmit data.
 | Field          | Description                                                                                      |
 |:---------------|:-------------------------------------------------------------------------------------------------|
 | `MESSAGE_TYPE` | `0`, see [message types](#message-types)                                                         |
-| `ID`           | The id of the request to which this message responds, or an id of a data transmission spread across multiple messages |
+| `ID`           | The id of the request to which this message responds, an id of a data transmission spread across multiple messages, or a request for an [acknowledgement](../Messages.md#acknowledgements) |
 | `COUNT`        | The total number of messages of the current request or group                                     |
 | `DEPTH`        | Currently unused, see [header fields](#header-fields)                                            |
 | `TIME`         | The timestamp of the message, e.g. when it was created, or when a request was processed          |

@@ -8,7 +8,7 @@
 ## Message authentication
 
 - Handled on the transport layer
-- No defined format to be handled by `SOIL` (message encoding is not standardized)
+- `SOIL` defines no format for it, the [message encodings](Encodings/Readme.md) contain no signatures or authentication codes
 - Storage of keys and other data may be based on `SOIL`
 
 ## Access control

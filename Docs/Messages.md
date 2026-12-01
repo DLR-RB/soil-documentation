@@ -70,8 +70,8 @@ A data message has the following fields:
 | `path`    | `Array<String>`            | The path of the root node of the transmitted `data`. Defaults to an empty array            |
 | `data`    | `Optional<SampleTree>`     | The data being transmitted. Defaults to an empty tree                                      |
 | `time`    | `Optional<Date>`           | The timestamp of the message itself, see below                                             |
-| `count`   | `Optional<UInt>`           | The total number of messages sent in response to the request identified by `id`            |
-| `id`      | `Optional<Int>`            | The id of the request to which this message responds, or a request for an [acknowledgement](#acknowledgements) |
+| `count`   | `Optional<UInt>`           | The total number of messages of the response or [group](#arbitrary-message-size) identified by `id` |
+| `id`      | `Optional<Int>`            | The id of the request to which this message responds, the id of a [group](#arbitrary-message-size) of messages, or a request for an [acknowledgement](#acknowledgements) |
 
 The `data` field consists of a sample tree, as defined in the [Data Model](Model.md).
 

@@ -84,6 +84,7 @@ The following fields are currently used:
 | [`time`](#time)            | The start time of the interval to delete (exclusive)         |
 | [`depth`](#depth)          | The number of levels below `path` to include in the deletion |
 | [`end`](#end)              | The end of the time interval to delete (inclusive)           |
+| [`id`](#id)                | Requests an [acknowledgement](../Messages.md#acknowledgements) once the deletion is completed |
 
 ### Subscription inclusion messages
 
@@ -118,7 +119,7 @@ The following fields are currently used:
 | [`path`](#path)            | The top-level path for which to remove the subscription rules       |
 | [`depth`](#depth)          | The number of levels below `path` for which to also clear the rules |
 
-The other message fields (`time`, `count`, `depth`, `end` and `id`) can be used with every message type, even if they currently have no meaning for that type, e.g. an `id` in a deletion message.
+The other message fields (`time`, `count`, `depth`, `end` and `id`) can be used with every message type, even if they currently have no meaning for that type, e.g. an `id` in a subscription message.
 Encoders write every field that is set, and decoders read every field that is present, regardless of the message type.
 This way, encoders and decoders don't need to change if the fields are used by more message types in the future.
 Components ignore fields that they don't use.
@@ -546,10 +547,11 @@ Example:
 
 The `id` field can be used with the following messages:
 
-| Type                                 | Usage                                                                                                                        |
-|:-------------------------------------|:-----------------------------------------------------------------------------------------------------------------------------|
-| [Data message](#data-messages)       | The id of the request to which this message responds, or an id of a single data transmission spread across multiple messages |
-| [Request message](#request-messages) | The id of the request, to associate the responses with                                                                       |
+| Type                                        | Usage                                                                                                                        |
+|:--------------------------------------------|:-----------------------------------------------------------------------------------------------------------------------------|
+| [Data message](#data-messages)              | The id of the request to which this message responds, the id of a single data transmission spread across multiple messages, or a request for an [acknowledgement](../Messages.md#acknowledgements) |
+| [Request message](#request-messages)        | The id of the request, to associate the responses with                                                                       |
+| [Deletion message](#data-deletion-messages) | A request for an [acknowledgement](../Messages.md#acknowledgements)                                                          |
 
 The field is optional. If it is not present, then no id is used.
 The id is a signed integer, and may be negative.

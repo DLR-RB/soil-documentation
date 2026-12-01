@@ -111,7 +111,7 @@ Data messages use the following fields of a [generic message](#message-structure
 | `path`       | The top-level path of the transmitted `data`                            |
 | `start_time` | The timestamp of the message, e.g. when it was created, or when a request was processed (see [messages](../../Messages.md#data-message)) |
 | `count`      | The total number of messages of the current request or group            |
-| `id`         | The id of the request to which this message responds, or a request for an [acknowledgement](../../Messages.md#acknowledgements) |
+| `id`         | The id of the request to which this message responds, an id of a data transmission spread across multiple messages, or a request for an [acknowledgement](../../Messages.md#acknowledgements) |
 | `data`       | The transmitted data, encoded as a [tree](#tree)                        |
 
 Note that the fields `start_time`, `id`, and `count` can be `null`, in which case the respective field is not set.

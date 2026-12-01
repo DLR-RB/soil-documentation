@@ -77,7 +77,7 @@ There are also no access rights involved when requesting exclusions.
 
 Read access to the requested path is checked before the data is gathered.
 Components may introduce more fine-grained checks to limit the history, e.g. only provide the last 24 hours.
-The restricted interval should then be read from the database, and provided it as usual.
+The restricted interval should then be read from the database, and provided as usual.
 
 ## Complex access API
 
