@@ -213,6 +213,9 @@ A subscription deletion request can be used to remove all inclusion and exclusio
 | `path`         | `Array<String>`  | The path for which to delete subscription rules |
 | `depth`        | `Optional<UInt>` | The number of levels below the path to target. If omitted, all rules at and below the path are deleted |
 
+The `depth` selects the paths of the rules to delete: All rules are removed whose path is the given `path`, or at most `depth` levels below it.
+The `depth` of the individual rules has no effect on their deletion.
+
 To completely remove a subscription, issue a request with an empty path (the root path) and no depth.
 
 ## Additional Notes

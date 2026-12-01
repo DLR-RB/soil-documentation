@@ -27,7 +27,9 @@ If a component includes `a`, but excludes `a.b`, then it will receive updates fo
 ## Rule deletion
 
 It's possible to delete subscription rules that are no longer needed, by sending a `clear` request.
-A rule deletion request removes all inclusion and exclusion rules for the specified paths and depth.
+A rule deletion request removes all inclusion and exclusion rules of the specified path, and of the paths up to `depth` levels below it.
+If no depth is specified, then the rules of the whole sub-tree are removed.
+The depth of the individual rules has no effect: Clearing `a` with `depth = 0` removes every rule for `a`, including those with a depth of `2` or without a depth, but keeps all rules for `a.b`.
 
 ### Subscription depth
 
@@ -35,7 +37,8 @@ It's possible to specify a `depth` for inclusions and exclusions, which will lim
 A component including `a` with `depth = 1` will receive updates to `a`, `a.b`, and `a.c`, but not for `a.b.c`.
 A depth of `0` will only target the exact path, but no sub-elements of it.
 If no depth is specified, then the whole sub-tree of the path will be considered.
-The same rule applies for exclusions, and for removing rules.
+The same rule applies for exclusions.
+For [rule deletion](#rule-deletion), the depth selects the paths whose rules are removed.
 
 ### Composing subscriptions
 
