@@ -276,4 +276,17 @@ It is assumed that messages between components are delivered without loss, i.e. 
 #### Message order
 
 There are no assumptions about the message order. Messages may be delivered in any order to the components receiving them.
-The SOIL mechanisms are designed to handle all data exchange as atomic operations, or provides functions to track out-of-order messages, like counters.
+
+Responses are matched to their request using the `id`, and can be tracked with the `count`, so their order doesn't matter.
+The effect of other messages can however depend on the order in which they are processed:
+
+- **Subscription rules:** A rule [replaces an earlier rule](Subscriptions.md#composing-subscriptions) for the same path and depth, and a rule deletion only removes the rules that exist when it is processed.
+- **Data and deletion messages:** A deletion removes the samples of a data message only if it is processed after it.
+- **Samples with the same timestamp:** The sample processed last [replaces the others](Model.md#unique-timestamps).
+- **Requests:** A response reflects the data at the time the request is processed, which may not include the changes of messages sent before it.
+
+SOIL messages contain no sequence numbers, so a receiving component can't detect that messages were reordered.
+A sender that depends on the order has these options:
+
+- Use a transport layer that preserves the order of messages, with a receiving component that processes them in the order received. Note that processing messages concurrently can reorder them, even if the transport layer preserves their order.
+- Wait until a message has been processed before sending the next one, using [acknowledgements](#acknowledgements). This is only possible for data and deletion messages, if the receiving component supports them. Subscription messages are not acknowledged.

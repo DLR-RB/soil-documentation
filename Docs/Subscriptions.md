@@ -52,6 +52,9 @@ Inclusions and exclusions can be combined according to some simple rules:
 
 > Multiple inclusions and exclusions can exist for the same path (e.g. including to all of `a`, but excluding `a` with `depth = 1`)
 
+An "earlier" rule is one that the component processed earlier.
+If the transport layer doesn't preserve the [message order](Messages.md#message-order), then rules sent in quick succession may be applied in a different order than they were sent.
+
 ## Responses to subscription requests
 
 Components currently don't respond to subscription messages.
