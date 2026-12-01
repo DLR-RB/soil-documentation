@@ -24,11 +24,16 @@ A suggestion for more complex scenarios can be found [below](#complex-access-api
 
 ## Incoming values
 
-A component that receives a [data message](Messages.md#data-message) calls `canWrite()` with the component id (determined by the transport layer) and the `path` within the message.
-If the result is `true`, then the sample can be saved (or forwarded).
-If the write request is rejected, then the component discards the message.
+A component that receives a [data message](Messages.md#data-message) calls `canWrite()` with the component id (determined by the transport layer) for the path of every node of the received tree that contains samples.
+The path of a node consists of the `path` within the message, followed by the names of the child nodes leading to it.
+Samples of a node can be saved (or forwarded) if the result for its path is `true`.
+Otherwise the component discards them, while the allowed parts of the tree are processed as usual.
 
-If the received message contains an `id` and the component supports [acknowledgements](Messages.md#acknowledgements), then an acknowledgement is sent as if the data was saved (in accordance with the main philosophy above).
+> Checking only the `path` of the message is not sufficient.
+> The permission to write a path doesn't imply the permission to write the paths below it,
+> and a sender can reach any of them through the child nodes of the tree.
+
+If an acknowledgement is requested and the component supports [acknowledgements](Messages.md#acknowledgements), then it is sent as if all data was saved (in accordance with the main philosophy above).
 Note that it's not possible to fully hide the missing write permissions from other components:
 They can request historic values to check if their data was actually stored.
 This could only be prevented by saving all illegitimate writes separately, and provide them to the restricted component if needed.
@@ -62,6 +67,7 @@ It also simplifies the reasoning about the data to deliver, since components can
 and then receive only the data of paths where they have access.
 
 Due to this mechanism, a component needs to check the access manager before sending data to subscribers.
+As for [requests](#value-requests), `canRead()` is checked for all paths contained in the data, and only the allowed parts are sent.
 
 ## Exclusions
 
