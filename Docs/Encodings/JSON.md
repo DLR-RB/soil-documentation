@@ -369,6 +369,7 @@ Example:
 
 The `time` field contains an optional timestamp, encoded as a floating-point number of the seconds since 1.1.1970 (UTC).
 Non-finite timestamps are not allowed.
+Encoders write enough digits that the timestamps of a component survive an encoding round trip, see [timestamp precision](../Model.md#timestamp-precision).
 It has different purposes depending on the message type:
 
 | Type                                        | Usage                                                     | Interpretation of missing value |
@@ -435,6 +436,9 @@ Each sample must contain a `value`, or the `type` `"null"` (see [value](#value))
 Objects with neither are ignored, even if they contain a `time`.
 A missing `time` is decoded as `null` (the current time).
 Other fields in sample objects are ignored.
+If several samples of a node have the same timestamp, then the last one in the message wins (see [unique timestamps](../Model.md#unique-timestamps)).
+The `value` field of a node counts as its first sample, regardless of its position in the object.
+It is therefore overwritten by an entry of `samples` with the same timestamp.
 
 Samples use the same fields as the top-level object (`value`, `type`, `time`).
 The following messages are equivalent:

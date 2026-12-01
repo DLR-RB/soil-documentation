@@ -256,6 +256,7 @@ If a key appears multiple times, then the last entry is used.
 
 A timestamp is a `double` value of the seconds since January 1st, 1970 (UTC).
 Non-finite timestamps (NaN and infinity) are not allowed.
+The timestamps of a component must survive an encoding round trip, see [timestamp precision](../../Model.md#timestamp-precision).
 
 ## Request messages
 

@@ -58,6 +58,7 @@ Some general rules apply to all messages:
 - **Value ranges:** The allowed value range for `id`, `count` and `depth` can differ depending on the platform, implementation and [encoding](Encodings/Readme.md).
   Applications are encouraged to use small, positive values for requests, and to check the compatibility of connected nodes.
 - **Duplicate entries:** If an encoded message contains the same key multiple times (e.g. a child name of a tree, or a key of a map value), then the last occurrence is used.
+- **Duplicate samples:** If a message contains several samples with the same timestamp for a node, then the last one in the message wins (see [unique timestamps](Model.md#unique-timestamps)).
 
 ## Data message
 
@@ -107,7 +108,7 @@ If the path `a, b` is requested with a depth of `1`, then `a, b, c` should also 
 
 The `time` and `end` fields select the samples of each node, while `count` limits the number of returned samples per node.
 The start (`time`) is always exclusive, while the `end` is always inclusive.
-This has been chosen so that clients can continue their queries from the last received sample.
+This has been chosen so that clients can [continue their queries](#continuing-a-query) from the last received sample.
 
 The order in which the samples are selected depends on the provided fields:
 
@@ -123,6 +124,25 @@ The order in which the samples are selected depends on the provided fields:
 If `count` is set, then the first `count` samples are returned in the order given above.
 For example, the newest sample at or before a date `T` is requested with `end = T`, `count = 1`, and no `time`.
 Samples without a timestamp are treated as having the timestamp "end of time" (see [Data Model](Model.md#sample)).
+
+### Continuing a query
+
+A requester can retrieve a large number of samples in several steps, by limiting each request with `count`.
+The next request starts at the last sample received for a node:
+
+| Order of the query | `time` of the next request                | `end` of the next request                                                                   |
+|:-------------------|:------------------------------------------|:--------------------------------------------------------------------------------------------|
+| Ascending          | The timestamp of the newest received sample | Unchanged                                                                                  |
+| Descending         | The timestamp of the oldest received sample | The `end` of the previous request. If the first request had no `time`, a date before all samples |
+
+For a query that only provided `end`, the first request therefore selects the samples with `t <= end`, and the following requests use the received timestamp as `time`, and an early date as `end`, to continue in descending order.
+
+Unless the data is changed between the requests, no samples are skipped or repeated, since a node holds only [one sample per timestamp](Model.md#unique-timestamps), and the responding component recognizes its own timestamps [after the round trip](Model.md#timestamp-precision).
+Requesters should send the timestamp exactly as received.
+A requester that represents timestamps less precisely than the responding component may receive a sample again, or miss samples next to it.
+
+Since `count` applies to each node individually, each node is continued separately, e.g. with a `depth` of `0`.
+A sample without a timestamp is the last one in ascending order, so an ascending query is complete once it is received.
 
 ### Responses
 
