@@ -161,8 +161,12 @@ It may contain a `time` to indicate when the message was processed.
 An acknowledgement is sent once the message has been processed, e.g. after received data has been stored, or after a deletion has been completed.
 
 Acknowledgements may be requested for:
-- [Data messages](#data-message) with an `id` that is not a response to a request of the receiving component
+- [Data messages](#data-message) containing at least one sample, with an `id` that is not a response to a request of the receiving component
 - [Deletion messages](#data-deletion-message) with an `id`
+
+A data message without any samples is never acknowledged, even if it has an `id`.
+This also applies to trees that only consist of empty nodes.
+Since acknowledgements contain no samples, they are never acknowledged themselves, which prevents two components from endlessly answering each other.
 
 Components that don't support acknowledgements ignore the `id` of these messages.
 Note that [access control](Access%20control.md) may require components to acknowledge messages that were not actually processed.

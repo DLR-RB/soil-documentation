@@ -70,7 +70,7 @@ That's a mechanism that was considered, but it was decided against it.
 
 SOIL doesn't require acknowledgements, since the transport layer is assumed to deliver all messages, and retransmission / quality of service should be handled there.
 Components may however support acknowledgements, to confirm that a message has been processed (e.g. that data was stored).
-If a component receives a data message containing an `id` that is not a response to a request made by itself, or a deletion message containing an `id`,
+If a component receives a data message containing samples and an `id` that is not a response to a request made by itself, or a deletion message containing an `id`,
 then it can respond with a data message containing the `path` and `id` of the received message, but without any data.
 The acknowledgement may contain a `time` to indicate when the message was processed.
 See [Messages.md](Messages.md#acknowledgements) for details.
