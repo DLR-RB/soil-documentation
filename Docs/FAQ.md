@@ -56,7 +56,8 @@ In many systems you will also know before deployment which inputs are possible, 
 
 Components can be queried for the states they contain.
 The structure can be retrieved via request messages.
-If you want the full tree, simply send a request for the root path (without a `depth` indicator), and the component will respond with the full tree, including all current values.
+If you want the full tree, simply send a request for the root path (without a `depth` indicator), and the component will respond with the full tree, including all samples (add `count = 1` to receive only the current values).
+A `count` of `0` returns only the structure, without samples.
 You can also discover the tree iteratively by restricting the depth of the response or querying subpaths.
 
 #### Shouldn't a component respond to a subscription with the current values?
@@ -66,11 +67,9 @@ That's a mechanism that was considered, but it was decided against it.
 - A component may want to construct more elaborate subscriptions without receiving many unnecessary values
 - Current values can be requested separately
 
-#### Acknowledgements
+#### Why are there no acknowledgements?
 
-SOIL doesn't require acknowledgements, since the transport layer is assumed to deliver all messages, and retransmission / quality of service should be handled there.
-Components may however support acknowledgements, to confirm that a message has been processed (e.g. that data was stored).
-If a component receives a data message containing samples and an `id` that is not a response to a request made by itself, or a deletion message containing an `id`,
-then it can respond with a data message containing the `path` and `id` of the received message, but without any data.
-The acknowledgement may contain a `time` to indicate when the message was processed.
-See [Messages.md](Messages.md#acknowledgements) for details.
+SOIL doesn't define acknowledgements, since the transport layer is assumed to deliver all messages, and retransmission / quality of service should be handled there.
+Only requests have responses.
+If a component needs feedback for other messages (e.g. that a setting was applied), then this is handled by the logic of the components, e.g. by an echo of the data, or by a result published at a special path.
+See [Messages.md](Messages.md#no-acknowledgements) for details.

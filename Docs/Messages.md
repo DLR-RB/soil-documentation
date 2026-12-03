@@ -46,9 +46,9 @@ The purpose of a field depends on the message type, e.g. `time` is the start of 
 | `data`  | `Optional<SampleTree>`    | Data messages                                |
 | `time`  | `Optional<Date>`          | Data, request and deletion messages          |
 | `end`   | `Optional<Date>`          | Request and deletion messages                |
-| `count` | `Optional<UInt>`          | Data and request messages                    |
+| `count` | `Optional<UInt>`          | Data, request and deletion messages          |
 | `depth` | `Optional<UInt>`          | Request, deletion and subscription messages  |
-| `id`    | `Optional<Int>`           | Data, request and deletion messages          |
+| `id`    | `Optional<Int>`           | Data and request messages                    |
 
 Fields that are not used by a message type should not be sent, and are ignored by the receiver.
 The details of each field are described with the message types below.
@@ -56,7 +56,7 @@ The details of each field are described with the message types below.
 Some general rules apply to all messages:
 - **Negative numbers:** `count` and `depth` can't be negative, while `id` may be negative. If an encoding allows negative numbers for these fields, then they are treated as `0`.
 - **Value ranges:** The allowed value range for `id`, `count` and `depth` can differ depending on the platform, implementation and [encoding](Encodings/Readme.md).
-  Applications are encouraged to use small, positive values for requests, and to check the compatibility of connected nodes.
+  Applications are encouraged to use small, positive values for requests, and to check the compatibility of connected components (see [capabilities](#capabilities)).
 - **Duplicate entries:** If an encoded message contains the same key multiple times (e.g. a child name of a tree, or a key of a map value), then the last occurrence is used.
 - **Duplicate samples:** If a message contains several samples with the same timestamp for a node, then the last one in the message wins (see [unique timestamps](Model.md#unique-timestamps)).
 
@@ -70,14 +70,17 @@ A data message has the following fields:
 | `path`    | `Array<String>`            | The path of the root node of the transmitted `data`. Defaults to an empty array            |
 | `data`    | `Optional<SampleTree>`     | The data being transmitted. Defaults to an empty tree                                      |
 | `time`    | `Optional<Date>`           | The timestamp of the message itself, see below                                             |
-| `count`   | `Optional<UInt>`           | The total number of messages of the response or [group](#arbitrary-message-size) identified by `id` |
-| `id`      | `Optional<Int>`            | The id of the request to which this message responds, the id of a [group](#arbitrary-message-size) of messages, or a request for an [acknowledgement](#acknowledgements) |
+| `count`   | `Optional<UInt>`           | The total number of messages of the [response](#responses) to the request identified by `id` |
+| `id`      | `Optional<Int>`            | The id of the request to which this message is a [response](#responses)                    |
 
 The `data` field consists of a sample tree, as defined in the [Data Model](Model.md).
 
-The `time` field is the timestamp of the message, e.g. to indicate when a response or acknowledgement was created.
+The `time` field is the timestamp of the message, e.g. to indicate when a response was created.
 It is not associated with any sample in `data`, and has currently no defined effect.
 Receivers may ignore it.
+
+Data messages that are not responses (e.g. written data or subscription updates) don't contain an `id` or a `count`.
+SOIL doesn't define a confirmation for received data messages, see [no acknowledgements](#no-acknowledgements).
 
 ## Data request message
 
@@ -93,9 +96,9 @@ A request message has the following fields:
 | `path`    | `Array<String>`  | The path to be requested.                                                                                         |
 | `time`    | `Optional<Date>` | The start date of the interval (exclusive). Beginning of time is assumed if omitted.                              |
 | `end`     | `Optional<Date>` | The end date of the interval (inclusive). End of time is assumed if omitted                                       |
-| `count`   | `Optional<UInt>` | The maximum number of samples to include for each node in the tree. All matching samples are returned if omitted. |
+| `count`   | `Optional<UInt>` | The maximum number of samples to include for each node in the tree. All matching samples are returned if omitted. With `0`, only the nodes are returned, see [below](#range-intervals-and-limiting). |
 | `depth`   | `Optional<UInt>` | The number of levels below the path to include. All values of the sub-tree are requested if omitted.              |
-| `id`      | `Optional<Int>`  | The request id to identify the response(s)                                                                        |
+| `id`      | `Optional<Int>`  | The request id to identify the response(s), see [responses](#responses)                                           |
 
 ### Depth
 
@@ -114,7 +117,7 @@ The order in which the samples are selected depends on the provided fields:
 
 | `time`         | `end`          | Selected samples (timestamp `t`) | Order                     |
 |:---------------|:---------------|:---------------------------------|:--------------------------|
-| omitted        | omitted        | All samples                      | Ascending (oldest first)  |
+| omitted        | omitted        | All samples                      | Descending (newest first) |
 | set            | omitted        | `time < t`                       | Ascending (oldest first)  |
 | omitted        | set            | `t <= end`                       | Descending (newest first) |
 | `time < end`   | `time < end`   | `time < t <= end`                | Ascending (oldest first)  |
@@ -122,8 +125,15 @@ The order in which the samples are selected depends on the provided fields:
 | `time == end`  | `time == end`  | No samples                       | -                         |
 
 If `count` is set, then the first `count` samples are returned in the order given above.
-For example, the newest sample at or before a date `T` is requested with `end = T`, `count = 1`, and no `time`.
+For example:
+- The **current value** (the newest sample) of a node is requested with `count = 1`, and neither `time` nor `end`.
+- The newest sample at or before a date `T` is requested with `end = T`, `count = 1`, and no `time`.
+
 Samples without a timestamp are treated as having the timestamp "end of time" (see [Data Model](Model.md#sample)).
+
+If `count` is `0`, then no samples are returned, but the response contains the [nodes](Model.md#sample-tree) of the requested tree that exist (up to `depth`), without samples.
+This can be used to discover the structure of the data.
+For other values of `count` (and if it is omitted), the response contains the matching samples, and nodes without matching samples may be included or omitted.
 
 ### Continuing a query
 
@@ -133,9 +143,9 @@ The next request starts at the last sample received for a node:
 | Order of the query | `time` of the next request                | `end` of the next request                                                                   |
 |:-------------------|:------------------------------------------|:--------------------------------------------------------------------------------------------|
 | Ascending          | The timestamp of the newest received sample | Unchanged                                                                                  |
-| Descending         | The timestamp of the oldest received sample | The `end` of the previous request. If the first request had no `time`, a date before all samples |
+| Descending         | The timestamp of the oldest received sample | The `end` of the previous request. If the first request had no `time`, a date before all samples (which date is used depends on the implementation, as timestamps have [no defined bounds](Model.md#sample)) |
 
-For a query that only provided `end`, the first request therefore selects the samples with `t <= end`, and the following requests use the received timestamp as `time`, and an early date as `end`, to continue in descending order.
+For a query that provided no `time`, the first request therefore selects the samples with `t <= end` (or all samples), and the following requests use the received timestamp as `time`, and an early date as `end`, to continue in descending order.
 
 Unless the data is changed between the requests, no samples are skipped or repeated, since a node holds only [one sample per timestamp](Model.md#unique-timestamps), and the responding component recognizes its own timestamps [after the round trip](Model.md#timestamp-precision).
 Requesters should send the timestamp exactly as received.
@@ -143,53 +153,69 @@ A requester that represents timestamps less precisely than the responding compon
 
 Since `count` applies to each node individually, each node is continued separately, e.g. with a `depth` of `0`.
 A sample without a timestamp is the last one in ascending order, so an ascending query is complete once it is received.
+In descending order it is the first one. To continue after it, the requester uses a date after all other samples as `time`.
 
 ### Responses
 
+Requests are the only messages that have responses.
 Components respond to requests with [data messages](#data-message).
 They are free to split the response into an arbitrary number of messages, e.g. one message for each node of the requested tree, or a fixed number of samples per message.
 It is recommended to sort the samples within the messages in the order given [above](#range-intervals-and-limiting).
 
-If `id` is present in the request, then components are expected to include the same `id` in all responses related to this request.
-Additionally, the `count` field should be set in each response to the total number of messages in the response, to allow the requesting component to track that all responses have been received.
-If `count` is supplied, then the requesting component will consider the request completed once `count` messages have been received.
-If no `count` is supplied, then the requesting component has to decide when the request is completed, e.g. after some timeout.
-It is valid (but not advised) for `count` to increase with subsequent messages in the same request, e.g. if a component can't fully determine the number of messages in a request before starting the response.
+- **Id:** If the request contains an `id`, then the component includes the same `id` in all messages of the response.
+  Requests without an `id` produce responses without an `id`, which can't be assigned to a request by the receiver.
+- **Count:** If a response consists of more than one message, then `count` must be set in every message of the response to the total number of messages.
+  The sender may increase `count` in later messages, e.g. if it can't determine the number of messages before starting to respond.
+  The requesting component considers the response complete once `count` messages have been received.
+- **No data:** If no data is available for the request (including when access is restricted), then a single message with the requested path, no data, and a `count` of `1` is sent.
+  This is also the case if the request has no `id`.
+- **Time:** The response may include a `time` to indicate when it was created.
 
-If the `id` field is present, then components should respond with at least one message.
-If no data is available for the request, then a single message with the requested path, no data, and a `count` of `1` is sent.
-The response may include a `time` to indicate when the response was created.
+#### Handling responses
+
+The requesting component handles the responses of a request as follows:
+
+- **Collecting:** All messages of a response are collected into a single tree. The `path` of the messages may differ, e.g. if each message contains a different node of the requested tree.
+- **Filtering:** The requester only accepts the data that matches its request, i.e. samples at paths and with timestamps that were not requested are dropped.
+- **Best effort:** If the response is incomplete (e.g. because of a timeout), then the data received so far is delivered. Missing data is not an error.
+- **Timeouts:** How long a requester waits for the remaining messages depends on the transport and the application. Applications define the timeouts, and implementations should make them configurable.
+- **Excess data:** Messages that exceed the `count` of the response are an implementation error of the responder, and are dropped.
+- **Late responses:** Data messages with an `id` that doesn't belong to an outstanding request (e.g. after a timeout) are dropped.
+- **Ids:** Ids are unique per connection. If and when an `id` is reused, and the range of the ids, is decided by the application or implementation.
 
 ## Data deletion message
 
 The deletion of data is requested in almost the same way as a data request.
-The same rules for the [depth](#depth) and the [interval](#range-intervals-and-limiting) apply, except that there is no limit.
+The same rules for the [depth](#depth), the [interval](#range-intervals-and-limiting) and the order of the samples apply.
 
 | Field     | Type             | Description                                                                                          |
 |:----------|:-----------------|:-----------------------------------------------------------------------------------------------------|
 | `path`    | `Array<String>`  | The path to be deleted                                                                               |
 | `time`    | `Optional<Date>` | The start date of the interval (exclusive). Beginning of time is assumed if omitted.                 |
 | `end`     | `Optional<Date>` | The end date of the interval (inclusive). End of time is assumed if omitted                          |
+| `count`   | `Optional<UInt>` | The maximum number of samples to delete for each node in the tree. All matching samples are deleted if omitted. |
 | `depth`   | `Optional<UInt>` | The number of levels below the path to delete. All values of the sub-tree are deleted if omitted.    |
-| `id`      | `Optional<Int>`  | A request for an [acknowledgement](#acknowledgements) once the deletion is completed                 |
 
-## Acknowledgements
+If `count` is set, then the first `count` samples of each node are deleted, in the order given for [requests](#range-intervals-and-limiting).
+For example, `count = 1` without `time` and `end` deletes the newest sample of each node, and `count = 1` with `time` set (and no `end`) deletes the oldest sample after `time`.
+A `count` of `0` deletes no samples.
 
-Components may support acknowledgements, but are not required to.
-An acknowledgement is a [data message](#data-message) with the `path` and `id` of the acknowledged message, and without data.
-It may contain a `time` to indicate when the message was processed.
-An acknowledgement is sent once the message has been processed, e.g. after received data has been stored, or after a deletion has been completed.
+Deleting samples doesn't require a node to be removed: A node may continue to exist without samples.
+Components may choose whether they drop leaf nodes that have no samples (and no children) after a deletion, see [sample trees](Model.md#sample-tree).
+Deletion messages have no response.
 
-Acknowledgements may be requested for:
-- [Data messages](#data-message) containing at least one sample, with an `id` that is not a response to a request of the receiving component
-- [Deletion messages](#data-deletion-message) with an `id`
+## No acknowledgements
 
-A data message without any samples is never acknowledged, even if it has an `id`.
-This also applies to trees that only consist of empty nodes.
-Since acknowledgements contain no samples, they are never acknowledged themselves, which prevents two components from endlessly answering each other.
+SOIL doesn't define acknowledgements or other generic confirmations for messages.
+Only [requests](#data-request-message) have [responses](#responses).
+All other messages (data, deletions and subscription messages) are not answered.
 
-Components that don't support acknowledgements ignore the `id` of these messages.
-Note that [access control](Access%20control.md) may require components to acknowledge messages that were not actually processed.
+If a component needs feedback for these messages, then it is handled by the logic of the components, for example:
+- A component may send back the data that was set (an echo), e.g. after a command was executed
+- A component may publish the result of an operation at a special path, which the sender can request or subscribe to
+- The sender may request the data afterwards to verify that it was stored or deleted
+
+An `id` in a data message therefore only identifies a [response](#responses), and is not used for any other purpose.
 
 ## Subscriptions
 
@@ -256,8 +282,8 @@ The protocols and implementations to exchange messages can be freely chosen, but
 Due to its generic nature, a single SOIL message may grow arbitrarily large.
 The transport layer should allow the transmission of messages up to a reasonable upper limit that depends on the concrete mission requirements.
 Alternatively, it may split the binary data of messages, and recombine it on the receiver side.
-Components may also split large data messages into smaller data messages, grouped using an `id` and a `count`.
-This feature may not be supported by all components.
+Components may also split large data into several data messages, e.g. the [response](#responses) to a request, which is [collected](#handling-responses) by the requester.
+Otherwise, each data message is processed independently of the others.
 
 #### Message boundaries
 
@@ -289,4 +315,10 @@ SOIL messages contain no sequence numbers, so a receiving component can't detect
 A sender that depends on the order has these options:
 
 - Use a transport layer that preserves the order of messages, with a receiving component that processes them in the order received. Note that processing messages concurrently can reorder them, even if the transport layer preserves their order.
-- Wait until a message has been processed before sending the next one, using [acknowledgements](#acknowledgements). This is only possible for data and deletion messages, if the receiving component supports them. Subscription messages are not acknowledged.
+- Wait until the effect of a message is confirmed by the logic of the components before sending the next one (see [no acknowledgements](#no-acknowledgements)), e.g. by an echo of the data, or by requesting the data.
+
+### Capabilities
+
+SOIL defines no mechanism to discover which features a component supports (e.g. requests, subscriptions, value ranges, or maximum message sizes).
+The capabilities of the connected components should be known during the setup of a system, e.g. from configuration or documentation.
+Each component acts on a best-effort basis: Messages and fields it doesn't support are ignored, and data that exceeds its limits may be clamped or dropped.

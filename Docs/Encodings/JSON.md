@@ -53,8 +53,8 @@ The following fields are currently used:
 | [`type`](#value-type)      | The data type of `value`                                                    |
 | [`time`](#time)            | The timestamp of the `value`, or of the message if `value` is absent        |
 | [`samples`](#samples)      | Samples associated with `path`                                              |
-| [`count`](#count)          | Total number of grouped messages                                            |
-| [`id`](#id)                | A unique id to identify the message, for responses or to group messages     |
+| [`count`](#count)          | Total number of messages of the response to the request with the `id`       |
+| [`id`](#id)                | The id of the request to which this message responds                        |
 | [`children`](#children)    | Additional data beneath the top level path. Used to construct complex trees |
 
 ### Request messages
@@ -84,7 +84,7 @@ The following fields are currently used:
 | [`time`](#time)            | The start time of the interval to delete (exclusive)         |
 | [`depth`](#depth)          | The number of levels below `path` to include in the deletion |
 | [`end`](#end)              | The end of the time interval to delete (inclusive)           |
-| [`id`](#id)                | Requests an [acknowledgement](../Messages.md#acknowledgements) once the deletion is completed |
+| [`count`](#count)          | The maximum number of samples to delete per node             |
 
 ### Subscription inclusion messages
 
@@ -139,10 +139,10 @@ All six messages are realized using a single JSON object, with the following top
 | [`type`](#value-type)      | The data type of `value`                                                          |
 | [`time`](#time)            | The timestamp of the `value` or message, or the start of a time interval          |
 | [`samples`](#samples)      | Samples associated with the `path`                                                |
-| [`count`](#count)          | Total number of grouped messages, or maximum number of requested samples per node |
+| [`count`](#count)          | Total number of messages of a response, or maximum number of samples per node     |
 | [`depth`](#depth)          | Specifies the depth of a data request, deletion, or subscription                  |
 | [`end`](#end)              | The end of a time interval for requests or deletions                              |
-| [`id`](#id)                | A unique id to identify the message, for responses or to group messages           |
+| [`id`](#id)                | The id of a request, or of the request to which a data message responds           |
 | [`children`](#children)    | Additional data beneath the top level path. Used to construct complex trees       |
 
 ### Message type
@@ -238,7 +238,7 @@ JSON types are mapped to SOIL types in the following way:
 |:----------|:-------------------------|:-----------------------|:----------------------------------------------------------------------------------------|
 | Null      | `null`                   | omitted, or `"null"`   |                                                                                         |
 | Integer   | `Number` or `Boolean`    | `"integer"`            | Booleans are decoded as `1` (`true`) and `0` (`false`), see below                       |
-| Double    | `Number` or `Text`       | omitted, or `"double"` | Only non-finite numbers are represented as text: `"nan"`, `"-inf"`, and `"inf"`. These require the type. |
+| Double    | `Number` or `Text`       | omitted, or `"double"` | Only non-finite numbers are represented as text, exactly as the lowercase strings `"nan"`, `"-inf"`, and `"inf"`. These require the type. |
 | String    | `Text`                   | omitted, or `"string"` |                                                                                         |
 | Data      | `Text`                   | `"data"`               | String must contain base64-encoded data, see [Data](#data)                              |
 | Path      | `Array<Text>` or `Text`  | omitted, or `"path"`   | Text can be used for single component paths, but then requires the type `"path"`       |
@@ -481,12 +481,13 @@ The `count` field is applicable to the following message types:
 
 | Type                                 | Usage                                                                 |
 |:-------------------------------------|:----------------------------------------------------------------------|
-| [Data message](#data-messages)       | The number of messages of the current request or group (see [`id`](#id)) |
-| [Request message](#request-messages) | The maximum number of samples to return for each requested tree node  |
+| [Data message](#data-messages)       | The number of messages of the response to the request with the [`id`](#id) |
+| [Request message](#request-messages) | The maximum number of samples to return for each requested tree node (`0`: only the nodes) |
+| [Deletion message](#data-deletion-messages) | The maximum number of samples to delete for each node          |
 
 The field is optional. If it is not present, then a `null` value is assumed, indicating:
-- For data messages: The number of grouped messages is unknown or not provided by the sender
-- For request messages: All samples in the specified time frame should be returned
+- For data messages: The number of messages of the response is unknown or not provided by the sender
+- For request and deletion messages: All samples in the specified time frame are returned or deleted
 
 Negative numbers are treated as if the value is zero.
 
@@ -549,14 +550,14 @@ The `id` field can be used with the following messages:
 
 | Type                                        | Usage                                                                                                                        |
 |:--------------------------------------------|:-----------------------------------------------------------------------------------------------------------------------------|
-| [Data message](#data-messages)              | The id of the request to which this message responds, the id of a single data transmission spread across multiple messages, or a request for an [acknowledgement](../Messages.md#acknowledgements) |
+| [Data message](#data-messages)              | The id of the request to which this message responds                                                                         |
 | [Request message](#request-messages)        | The id of the request, to associate the responses with                                                                       |
-| [Deletion message](#data-deletion-messages) | A request for an [acknowledgement](../Messages.md#acknowledgements)                                                          |
 
 The field is optional. If it is not present, then no id is used.
 The id is a signed integer, and may be negative.
 Requests without an id produce responses without an id.
-Data messages without an id can be further processed without waiting for other messages.
+Data messages without an id are not responses, and can be processed without waiting for other messages.
+Ids are unique per connection, see [responses](../Messages.md#handling-responses).
 
 ### Children
 
@@ -618,6 +619,10 @@ The following rules apply to all messages:
     Applications are encouraged to use small, positive values for requests, and to check the compatibility of connected nodes (see [value ranges](../Messages.md#message-fields)).
 - **Duplicate fields:** If a field appears multiple times in an object, then the last occurrence is used.
 - **Booleans:** Booleans are only valid as values, where they are decoded as integers (see [Value](#value)).
+- **Character encoding:** JSON messages must be encoded as UTF-8. Other encodings are not supported.
+- **Types:** The `value` must match the [`type`](#value-type) (e.g. a text value with the type `"integer"` is rejected, and so is a non-null value with the type `"null"`).
+  The only exception are non-finite doubles, which are text (`"nan"`, `"inf"`, `"-inf"`) for the type `"double"`.
+- **Strings:** Path components, child names and map keys that are [equivalent](../Model.md#strings-and-names) are treated as the same name.
 
 ## Examples
 

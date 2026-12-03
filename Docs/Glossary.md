@@ -18,7 +18,7 @@ Each `state` is identified by a [path](#path), which denotes its location in the
 
 A path is a list of [path component](#path-component)s that serves as the identifier for a state.
 This may be familiar from other systems, e.g. file system paths, except that `SOIL` purposefully treats a path as a list of components, rather than implicitly treating some separators (e.g. `/` or `.`) as special.
-There are therefore no restrictions on the content of paths.
+There are therefore no restrictions on the content of paths, although empty components are discouraged (see [data model](Model.md#strings-and-names)).
 
 #### Path component
 
@@ -96,12 +96,7 @@ A depth of `0` targets only the path itself, while a missing depth targets the f
 
 #### Request id
 
-An optional number (`id`) included in a [message](#message), used to associate responses or [acknowledgements](#acknowledgement) with the original message.
-
-#### Acknowledgement
-
-An empty data message with the path and `id` of a received message, sent to confirm that the message has been processed.
-Acknowledgements are optional, see [Messages.md](Messages.md#acknowledgements).
+An optional number (`id`) included in a request, and in all messages of its response, used to associate the [responses](Messages.md#responses) with the request. Ids are unique per connection.
 
 #### Connection
 

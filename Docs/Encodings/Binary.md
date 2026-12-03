@@ -81,8 +81,8 @@ The header is followed by the fields in this order:
 
 | Field   | Encoding                  | Currently used by                                                                       |
 |:--------|:--------------------------|:----------------------------------------------------------------------------------------|
-| `ID`    | [VarInt](#varint)         | [Data](#data-messages), [Request](#request-messages), [Delete](#data-deletion-messages) |
-| `COUNT` | [VarInt](#varint)         | [Data](#data-messages), [Request](#request-messages)                                    |
+| `ID`    | [VarInt](#varint)         | [Data](#data-messages), [Request](#request-messages)                                    |
+| `COUNT` | [VarInt](#varint)         | [Data](#data-messages), [Request](#request-messages), [Delete](#data-deletion-messages) |
 | `DEPTH` | [VarInt](#varint)         | All messages except [data messages](#data-messages)                                     |
 | `TIME`  | [Timestamp](#timestamp)   | [Data](#data-messages), [Request](#request-messages), [Delete](#data-deletion-messages) |
 | `END`   | [Timestamp](#timestamp)   | [Request](#request-messages), [Delete](#data-deletion-messages)                         |
@@ -120,8 +120,8 @@ Data messages are used to transmit data.
 | Field          | Description                                                                                      |
 |:---------------|:-------------------------------------------------------------------------------------------------|
 | `MESSAGE_TYPE` | `0`, see [message types](#message-types)                                                         |
-| `ID`           | The id of the request to which this message responds, an id of a data transmission spread across multiple messages, or a request for an [acknowledgement](../Messages.md#acknowledgements) |
-| `COUNT`        | The total number of messages of the current request or group                                     |
+| `ID`           | The id of the request to which this message responds                                             |
+| `COUNT`        | The total number of messages of the response to the request with the `ID`                        |
 | `DEPTH`        | Currently unused, see [header fields](#header-fields)                                            |
 | `TIME`         | The timestamp of the message, e.g. when it was created, or when a request was processed          |
 | `END`          | Currently unused, see [header fields](#header-fields)                                            |
@@ -179,7 +179,7 @@ Receivers accept samples in any order.
 Senders should write the children sorted by name, so that the encoding is deterministic (see [deterministic encoding](#deterministic-encoding)).
 Receivers accept children in any order.
 If a name appears multiple times in a node, then the last child is used.
-Names that are [equivalent](#decoding-rules) may be treated as the same name.
+Names that are [equivalent](#decoding-rules) are treated as the same name.
 
 ### Sample
 
@@ -242,8 +242,8 @@ These messages are used to request the deletion of data from supported nodes.
 | Field          | Description                                                                            |
 |:---------------|:---------------------------------------------------------------------------------------|
 | `MESSAGE_TYPE` | `2`, see [message types](#message-types)                                               |
-| `ID`           | Requests an [acknowledgement](../Messages.md#acknowledgements) once the deletion is completed |
-| `COUNT`        | Currently unused, see [header fields](#header-fields)                                  |
+| `ID`           | Currently unused, see [header fields](#header-fields)                                  |
+| `COUNT`        | The maximum number of samples to delete per node. Missing: All samples                 |
 | `DEPTH`        | The number of levels below `PATH` to include in the deletion. Missing: Infinite depth  |
 | `TIME`         | The start time of the interval to delete (exclusive). Missing: Beginning of time       |
 | `END`          | The end of the time interval to delete (inclusive). Missing: End of time               |
@@ -330,7 +330,7 @@ Elements of lists and maps are tagged values, i.e. the [value type](#value-type)
 Doubles can be any IEEE value, including NaN and infinity.
 Senders should write map entries sorted by key, so that the encoding is deterministic (see [deterministic encoding](#deterministic-encoding)).
 Receivers accept entries in any order. If a key appears multiple times, then the last entry is used.
-Keys that are [equivalent](#decoding-rules) may be treated as the same key.
+Keys that are [equivalent](#decoding-rules) are treated as the same key.
 
 Examples:
 
@@ -471,7 +471,7 @@ The following rules apply to all messages:
 - **Counts:** The counts of strings, data, paths, lists, maps, samples and children can't be larger than the number of remaining bytes, since each element requires at least one byte. Larger counts are rejected.
 - **Nesting:** Receivers may limit the nesting depth of trees, lists and maps, to prevent excessive resource usage. The limit and how levels are counted depend on the implementation and platform, and messages exceeding it are rejected.
 - **Strings:** Senders must write valid UTF-8. Receivers replace invalid byte sequences with the replacement character (`U+FFFD`).
-- **Equivalent strings:** Implementations may treat strings as equal if they are equivalent (e.g. Unicode canonical equivalence), even if their bytes differ. Such map keys and child names are then handled as [duplicates](#child).
+- **Equivalent strings:** Strings that are equivalent according to Unicode canonical equivalence are treated as equal, even if their bytes differ (see [strings and names](../Model.md#strings-and-names)). Such path components, map keys and child names are handled as [duplicates](#child).
 - **Integers:** Integer values, ids, counts and depths that are too large for the receiver may be clamped to the supported range.
 
 ### Deterministic encoding

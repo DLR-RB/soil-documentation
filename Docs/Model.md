@@ -10,7 +10,7 @@ A SOIL `Value` is a piece of data that has one of the following types:
 
 | Type       | Description                                                                                             |
 |:-----------|:--------------------------------------------------------------------------------------------------------|
-| `Null`     | The absence of a value                                                                                  |
+| `Null`     | A value without content. Its meaning is application-specific, see below                                 |
 | `Integer`  | An integer value, can be negative. The supported range is implementation-specific                       |
 | `Double`   | A floating-point value. The supported range and precision is implementation-specific                    |
 | `String`   | A UTF-8 string value. The supported length is implementation-specific                                   |
@@ -26,6 +26,26 @@ While the value ranges are implementation-specific, it is recommended to support
 SOIL has no boolean type. Booleans are represented as the `Integer` values `0` (`false`) and `1` (`true`), see the [FAQ](FAQ.md#why-are-booleans-not-a-primitive-type).
 
 If an encoded map contains the same key multiple times, then the last occurrence is used.
+Map keys that are [equivalent](#strings-and-names) are treated as the same key.
+
+The meaning of `Null` is defined by the application.
+It may signal the absence of a value, a deleted object, or something else.
+SOIL itself doesn't treat a `Null` sample differently from other samples, and it is not a deletion.
+
+### Strings and names
+
+Strings are compared by their meaning, not by their bytes:
+Strings that are equivalent according to Unicode canonical equivalence (e.g. a precomposed `é` and `e` followed by a combining accent) are treated as equal.
+This applies to path components, child names of trees, and map keys.
+Child names and map keys that are equivalent are treated as the same name, i.e. as [duplicates](#sample-tree).
+Components may store and forward the original representation, as long as they treat equivalent names as the same node.
+
+Applications should avoid names that are very similar to each other, but are not equivalent (e.g. look-alike characters from different scripts, or differences in case).
+SOIL doesn't treat them as equal.
+
+Empty path components are allowed, but discouraged.
+SOIL defines no limits for the length of strings, path components and paths, or for the depth of trees.
+Implementations and applications should state the limits they support.
 
 ## Sample
 
@@ -38,6 +58,10 @@ A sample is the combination of a [Value](#value) with a timestamp.
 
 The exact implementation and reference date of a timestamp is not defined by SOIL, and is chosen by the implementation or application.
 All standard [encodings](Encodings/Readme.md) represent timestamps as the seconds since January 1st, 1970 (UTC).
+
+SOIL allows components without a clock.
+Which time is used for the timestamps (e.g. wall-clock time, a mission time, or a counter) is specific to the application and implementation.
+There are no defined bounds for timestamps (earliest and latest date), which are also specific to the application and implementation.
 
 A missing timestamp remains unset when samples are encoded and decoded, i.e. encodings don't replace it with the current time.
 Components receiving a sample without a timestamp may choose to set it to the current time, e.g. when storing the sample.
@@ -74,4 +98,8 @@ A sample tree is a recursive structure that contains samples, and is organized a
 | `children` | `Map<String, SampleTree>` | The child nodes below this node, indexed by their name (path component), may be empty |
 
 Each child is again defined as a `SampleTree`, so structures with an arbitrary number of levels are possible.
-Each child name exists only once in a node. If an encoded tree contains the same child name multiple times, then the last occurrence is used.
+Each child name exists only once in a node. If an encoded tree contains the same child name multiple times (or [equivalent](#strings-and-names) names), then the last occurrence is used.
+
+Nodes may exist without samples, e.g. as the parents of nodes with samples, or after all their samples were deleted.
+Components may choose whether they drop leaf nodes that have no samples and no children.
+[Requests](Messages.md#range-intervals-and-limiting) with a `count` of `0` return the existing nodes without their samples.

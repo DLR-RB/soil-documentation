@@ -110,8 +110,8 @@ Data messages use the following fields of a [generic message](#message-structure
 | `type`       | Set to `DATA` (or omitted), see [message types](#message-types)         |
 | `path`       | The top-level path of the transmitted `data`                            |
 | `start_time` | The timestamp of the message, e.g. when it was created, or when a request was processed (see [messages](../../Messages.md#data-message)) |
-| `count`      | The total number of messages of the current request or group            |
-| `id`         | The id of the request to which this message responds, an id of a data transmission spread across multiple messages, or a request for an [acknowledgement](../../Messages.md#acknowledgements) |
+| `count`      | The total number of messages of the response to the request with the `id` |
+| `id`         | The id of the request to which this message responds                    |
 | `data`       | The transmitted data, encoded as a [tree](#tree)                        |
 
 Note that the fields `start_time`, `id`, and `count` can be `null`, in which case the respective field is not set.
@@ -284,13 +284,13 @@ The following fields of a [generic message](#message-structure) are used:
 | Field        | Description                                                                            |
 |:-------------|:---------------------------------------------------------------------------------------|
 | `type`       | Set to `DELETE`, see [message types](#message-types)                                   |
-| `id`         | Requests an [acknowledgement](../../Messages.md#acknowledgements) once the deletion is completed |
+| `count`      | The maximum number of samples to delete per node. Missing: All samples                 |
 | `depth`      | The number of levels below `path` to include in the deletion. Missing: Infinite depth  |
 | `start_time` | The start time of the interval to delete (exclusive). Missing: Beginning of time       |
 | `end_time`   | The end of the time interval to delete (inclusive). Missing: End of time               |
 | `path`       | The top-level path for which data is deleted                                           |
 
-Note that `id`, `depth`, `start_time` and `end_time` can be `null`, in which case the respective field is not set.
+Note that `count`, `depth`, `start_time` and `end_time` can be `null`, in which case the respective field is not set.
 
 ## Subscription inclusion messages
 
@@ -339,6 +339,7 @@ In addition to the rules of the [protobuf encoding](https://protobuf.dev/program
 - **Unknown fields:** Fields not defined in [soil.proto](soil.proto) are ignored, as is the `data` field in messages other than data messages.
 - **Duplicate fields:** If a field appears multiple times, then the last occurrence is used, as specified by protobuf.
   This also applies to multiple fields of the same `oneof`, and to duplicate keys of maps and child names of trees.
+- **Equivalent strings:** Strings that are equivalent according to Unicode canonical equivalence are treated as equal, as described in [strings and names](../../Model.md#strings-and-names). Equivalent child names and map keys are handled as duplicates.
 - **Strings:** Senders must write valid UTF-8. Receivers may reject messages with invalid UTF-8, as is the default for `proto3` in many protobuf libraries.
 - **Nesting:** Receivers may limit the nesting depth of trees, lists and maps, to prevent excessive resource usage. Messages exceeding the limit are rejected.
 - **Integers:** Integer values, ids, counts and depths that are too large for the receiver may be clamped to the supported range.
