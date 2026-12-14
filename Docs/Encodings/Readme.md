@@ -19,6 +19,21 @@ A message encoding provides two operations:
 It's also possible to define custom encodings to match existing systems.
 Implementations usually provide a common interface for message encodings, so that custom encodings can be used in place of the standard ones.
 
+### Implementations
+
+The following table shows which [implementations](../../Readme.md#implementations) support which message encodings:
+
+| Encoding                              | [Swift](https://github.com/DLR-RB/soil-core-swift) | [JavaScript](https://github.com/christophhagen/soil-core-js) | [Java](https://github.com/DLR-RB/soil-core-java) | [Python](https://github.com/DLR-RB/soil-core-python) |
+|:--------------------------------------|:-----:|:----------:|:----:|:------:|
+| [JSON](JSON.md)                       | ✓     | ✓          |  ✓   |   ✓    |
+| [Compact JSON](Compact%20JSON.md)     | ✓     | ✓          |  ✓   |   ✓    |
+| [Binary](Binary.md)                   | ✓     | ✓          |  ✓   |   ✓    |
+| [Protobuf](protobuf/Protobuf.md)      | ✓     | -          |  ✓   |   ✓¹   |
+
+¹ The Protobuf encoding is provided in a separate repository, not in the core libraries. The Swift and Java implementation is part of the core library, since it implements the wire format without dependencies.
+
+The Swift and JavaScript implementations also provide the [value encodings](#value-encodings) for their supported message encodings.
+
 ## Value encodings
 
 Single [values](../Model.md#value) can also be encoded independently of messages, e.g. to store them in files or databases.

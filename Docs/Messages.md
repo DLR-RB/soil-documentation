@@ -164,9 +164,9 @@ It is recommended to sort the samples within the messages in the order given [ab
 
 - **Id:** If the request contains an `id`, then the component includes the same `id` in all messages of the response.
   Requests without an `id` produce responses without an `id`, which can't be assigned to a request by the receiver.
-- **Count:** If a response consists of more than one message, then `count` must be set in every message of the response to the total number of messages.
-  The sender may increase `count` in later messages, e.g. if it can't determine the number of messages before starting to respond.
-  The requesting component considers the response complete once `count` messages have been received.
+- **Count:** Responders are encouraged to set `count` in every message of the response to the total number of messages, so that the requester knows when the response is [complete](#handling-responses).
+  A responder may be unable to determine the number of messages reliably before it starts responding, e.g. if it gathers the data while responding.
+  It may then increase `count` in later messages, or omit it.
 - **No data:** If no data is available for the request (including when access is restricted), then a single message with the requested path, no data, and a `count` of `1` is sent.
   This is also the case if the request has no `id`.
 - **Time:** The response may include a `time` to indicate when it was created.
@@ -176,7 +176,17 @@ It is recommended to sort the samples within the messages in the order given [ab
 The requesting component handles the responses of a request as follows:
 
 - **Collecting:** All messages of a response are collected into a single tree. The `path` of the messages may differ, e.g. if each message contains a different node of the requested tree.
+- **Completion:** The response is complete once `count` messages have been received.
+  Since the messages may arrive in any order, and the `count` may increase, the largest `count` received so far is used.
+- **Missing counts:** If the received messages contain no `count`, then the requester can't know if more messages follow.
+  Requesters may handle this differently.
+  It's recommended to wait for more messages, and to complete the request once no additional messages arrive for some time.
+  How exactly this is done (e.g. the duration to wait) may vary depending on the use case.
 - **Filtering:** The requester only accepts the data that matches its request, i.e. samples at paths and with timestamps that were not requested are dropped.
+- **Sample count:** Requesters are encouraged to also enforce the `count` of the request (the maximum number of samples per node) on the received data, but are not required to.
+  The behaviour should be documented by the application.
+- **Not subscription updates:** Responses only complete their request.
+  They are not [subscription updates](#subscriptions), and are not forwarded to the receivers of subscriptions.
 - **Best effort:** If the response is incomplete (e.g. because of a timeout), then the data received so far is delivered. Missing data is not an error.
 - **Timeouts:** How long a requester waits for the remaining messages depends on the transport and the application. Applications define the timeouts, and implementations should make them configurable.
 - **Excess data:** Messages that exceed the `count` of the response are an implementation error of the responder, and are dropped.
@@ -236,8 +246,11 @@ Including and excluding paths will create the subscription, if it doesn't exist 
 Subscriptions are configured per component:
 Each component has a single subscription with each other component, which consists of all the inclusion and exclusion rules it sent.
 Subscriptions have no identifier, the subscribing component is identified by the transport layer.
+A subscription is opt-in: Only paths with a matching inclusion are part of it, so an empty subscription includes nothing.
+It lasts until the connection is closed (see [lifetime of subscriptions](Subscriptions.md#lifetime-of-subscriptions)).
 
 Components currently don't respond to subscription messages.
+Subscription updates are data messages without an `id`, while [responses](#responses) to requests are never treated as subscription updates.
 
 For a more detailed description of the features, see [subscriptions](Subscriptions.md).
 
@@ -276,6 +289,7 @@ There are various ways to achieve this, and SOIL provides no restrictions here.
 ### Transport layer requirements
 
 The protocols and implementations to exchange messages can be freely chosen, but SOIL makes some assumptions that are relevant for developers implementing communication layers for SOIL messages.
+The layers of a connection, and its lifecycle, are described in [Connections.md](Connections.md).
 
 #### Arbitrary message size
 
@@ -303,6 +317,10 @@ It is assumed that messages between components are delivered without loss, i.e. 
 
 There are no assumptions about the message order. Messages may be delivered in any order to the components receiving them.
 
+Even if the transport layer preserves the order, a component may process the received messages in a different order:
+Components that process messages concurrently (as the core implementations do, see [completion of operations](Components.md#completion-of-operations)) can complete a later message before an earlier one,
+e.g. a request received after a data message may be answered before the data is stored.
+
 Responses are matched to their request using the `id`, and can be tracked with the `count`, so their order doesn't matter.
 The effect of other messages can however depend on the order in which they are processed:
 
@@ -322,3 +340,19 @@ A sender that depends on the order has these options:
 SOIL defines no mechanism to discover which features a component supports (e.g. requests, subscriptions, value ranges, or maximum message sizes).
 The capabilities of the connected components should be known during the setup of a system, e.g. from configuration or documentation.
 Each component acts on a best-effort basis: Messages and fields it doesn't support are ignored, and data that exceeds its limits may be clamped or dropped.
+
+### Limited implementations
+
+SOIL is considered a concept first, and an implementation second.
+Components with limited capabilities (e.g. microcontrollers, or simple encodings over narrow links) can apply the concept without implementing all features.
+They can use a subset of the primitives and messages, for example:
+
+- Only data messages, e.g. a sensor that sends its measurements and doesn't support requests or subscriptions.
+- Only a single sample per message, without child nodes, e.g. with a simple encoding that contains just a path, a value and a timestamp.
+  Responses can still be sent by [splitting them](Connections.md#splitting-responses) into messages with a single sample.
+- Only some value types, e.g. integers and doubles.
+- Only current values, without history, or only requests with a `depth` of `0`.
+- A fixed set of paths, e.g. defined at compile time.
+
+Such components can still be connected to a full SOIL system, e.g. through an adapter that converts between their messages and the standard ones.
+Which subset is used, and how it maps to the full concept, is not specified, and should be documented by the implementation (see [capabilities](#capabilities)).

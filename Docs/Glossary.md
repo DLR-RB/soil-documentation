@@ -25,6 +25,7 @@ There are therefore no restrictions on the content of paths, although empty comp
 The building block of a `path`. All current `SOIL` implementations and encodings use strings as path components, so that a path could be `["some", "unique", "path"]`.
 A path component can contain any characters, including common delimiters like `/` or `.`, which have no special meaning in `SOIL`.
 Theoretically, `SOIL` systems could also use other types for path components (e.g. integers), but this is not supported by any current implementation.
+Since path components are full UTF-8 strings, a path can only be written as a single string with proper escaping (see [path strings](Model.md#path-strings)).
 
 #### Output
 
@@ -58,15 +59,22 @@ A tree consists of a number of nodes that can contain [samples](#sample), where 
 
 #### Receiver
 
-A receiver is a component that is capable of accepting `SOIL` data in the form of [trees](#tree).
+A receiver is a component that is capable of accepting `SOIL` data in the form of [trees](#tree), without having requested it.
+See [component roles](Components.md#roles).
 
-#### Transmitter
+#### Distributor
 
-A transmitter sends data (in the form of trees) to another `SOIL` component (a [receiver](#receiver)).
+A distributor sends data (in the form of trees) to a [receiver](#receiver) at its own discretion, without being asked.
+It is not necessarily the source of the data, and may also relay data of other components.
+Earlier versions of the documentation called this role "transmitter".
+
+#### Data connection
+
+A data connection is both a [receiver](#receiver) and a [distributor](#distributor): It accepts data, and sends data to its receiver at its own discretion.
 
 #### Provider
 
-A provider is a `SOIL` component from which data can be requested.
+A provider is a `SOIL` component from which data can be requested. It doesn't send data on its own.
 
 #### Storage
 
@@ -74,7 +82,20 @@ A storage is a combination of a [receiver](#receiver) and a [provider](#provider
 
 #### Observable
 
-An observable provides subscription services, by allowing a [receiver](#receiver) to subscribe to specific [paths](#path) for future updates.
+An observable is a [distributor](#distributor) that provides subscription services, by only sending the data that matches the [subscription](#subscription) of its [receiver](#receiver).
+
+#### Node
+
+A node is an element of a [tree](#tree), identified by its [path](#path). It may contain [samples](#sample) and child nodes.
+Components can also be used at a node, so that they only operate on the sub-tree below it, with paths relative to the node (see [nodes](Components.md#nodes)).
+
+#### Hosted component
+
+A local component that is exposed over a [connection](#connection), so that remote components can use it. See [hosted and remote components](Components.md#hosted-and-remote-components).
+
+#### Remote component
+
+A component on the other side of a [connection](#connection), which is used as if it were local. It sends messages for the operations performed on it, and processes the received responses and updates.
 
 #### Subscription
 
@@ -98,9 +119,14 @@ A depth of `0` targets only the path itself, while a missing depth targets the f
 
 An optional number (`id`) included in a request, and in all messages of its response, used to associate the [responses](Messages.md#responses) with the request. Ids are unique per connection.
 
+#### Response
+
+The data messages sent in reply to a request, which contain the `id` of the request (if it has one), and the total number of messages (`count`).
+Responses are the only replies defined by SOIL, and are not [subscription](#subscription) updates. See [responses](Messages.md#responses).
+
 #### Connection
 
-A connection provides data transmission between two `SOIL` components, like a [receiver](#receiver) and a [transmitter](#transmitter). Connections can be realized over many different transport layers. There are message connections that transport `SOIL` messages, while others transport the [encoded](#encoding) messages, or even a binary stream containing [frames](#framing).
+A connection provides data transmission between two `SOIL` components, like a [receiver](#receiver) and a [distributor](#distributor). Connections can be realized over many different transport layers. There are message connections that transport `SOIL` messages, while others transport the [encoded](#encoding) messages, or even a binary stream containing [frames](#framing), see [connections](Connections.md).
 
 #### Message
 

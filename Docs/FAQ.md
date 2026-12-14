@@ -15,13 +15,15 @@ The common practice of using separators like `/` or `.` to split paths into comp
 
 At the same time, the concept allows users to create their own rules about what acceptable paths are, e.g. to work well with other systems.
 It's also possible to transmit paths in messages as a single string with some separator sequence, if a custom message encoding is used.
+Note that such strings need proper escaping, since path components may contain any character, see [path strings](Model.md#path-strings).
 
 #### How do I prevent path collisions, when multiple components produce the same states?
 
 This will be a common consideration in more complex systems.
 It's recommended to give every component a unique path prefix, so that its values end up in a separate sub-tree of the data.
 The prefix should not be hard-coded into the component:
-You may instantiate your components with a connection to a configuration storage, where they might get the sub-path to use for their data.
+Instead, the component is mounted at a [node](Components.md#nodes) of the data tree, and only uses paths relative to it.
+You may also instantiate your components with a connection to a configuration storage, where they might get the sub-path to use for their data.
 
 Another option is to consider each component like a storage device in Linux, which can be mounted in a file system in any directory, not just the root.
 Write small "adapters" in your system that interface with components, and redistribute the data in a different structure: A sensor could just publish a `temperature` state, which gets converted to `galley.temperature` by another component, and is finally put in a database as `habitat.galley.temperature`.
