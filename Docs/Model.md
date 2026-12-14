@@ -88,6 +88,15 @@ Without this guarantee, a request can't reliably [continue from the last receive
 > For example, a component using the standard encodings can store timestamps with a resolution of one microsecond, and round to the nearest microsecond when decoding.
 > This recovers every such timestamp exactly for dates before the year 2106.
 
+### Timestamp range
+
+The range of timestamps that a component supports is implementation-specific.
+Decoders don't reject a timestamp because it is outside of this range, but clamp it to their earliest or latest supported timestamp.
+This applies to every encoding. Note that clamped samples of a node can have the same timestamp, see [unique timestamps](#unique-timestamps).
+
+Non-finite timestamps (NaN and infinity) are not clamped, but rejected.
+A number of a text encoding which is too large to be represented is not an infinite timestamp, but one outside of the range.
+
 ## Sample Tree
 
 A sample tree is a recursive structure that contains samples, and is organized as a data tree.

@@ -33,3 +33,4 @@ There are two variants:
 
 Value encodings are currently defined for [JSON](JSON.md#value-encoding), [Compact JSON](Compact%20JSON.md#value-encoding), [Binary](Binary.md#value-encoding), and [Protobuf](protobuf/Protobuf.md#value-encoding).
 As with messages, decoders reject data that isn't a valid value of the expected type, including additional data after the encoded value.
+An exception are unknown fields of the protobuf encoding, which are [ignored](protobuf/Protobuf.md#decoding-rules) like in protobuf messages.

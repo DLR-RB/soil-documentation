@@ -366,6 +366,7 @@ Other numbers are reserved, and values with unknown types are rejected.
 
 A timestamp is the number of seconds since January 1st, 1970 (UTC), encoded as a 64-bit IEEE 754 double in big endian byte order.
 Non-finite timestamps (NaN and infinity) are not allowed.
+Timestamps outside of the supported range of the receiver are clamped, see [timestamp range](../Model.md#timestamp-range).
 
 Implementations may represent timestamps with a different type internally, so that timestamps received from other components may be rounded slightly when they are decoded.
 A decoded and re-encoded timestamp is therefore not guaranteed to have the same bytes as the original.

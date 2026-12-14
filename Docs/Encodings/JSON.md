@@ -370,6 +370,7 @@ Example:
 
 The `time` field contains an optional timestamp, encoded as a floating-point number of the seconds since 1.1.1970 (UTC).
 Non-finite timestamps are not allowed.
+Timestamps outside of the supported range of the receiver are clamped, see [timestamp range](../Model.md#timestamp-range).
 Encoders write enough digits that the timestamps of a component survive an encoding round trip, see [timestamp precision](../Model.md#timestamp-precision).
 It has different purposes depending on the message type:
 

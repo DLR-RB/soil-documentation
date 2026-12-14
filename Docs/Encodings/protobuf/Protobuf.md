@@ -201,7 +201,7 @@ Each SOIL type is mapped to one field:
 | List      | `list`    | `PbList`      | The elements of the list as `PbValue`, see below              |
 | Map       | `map`     | `PbMap`       | The entries of the map with `PbValue` elements, see below     |
 
-Exactly one field of the `oneof` must be set.
+Senders set exactly one field of the `oneof`.
 Since a field of a `oneof` is always encoded once it is set, values like the integer `0`, an empty string, or an empty list are still transmitted.
 The `null` value is encoded explicitly with the `null` field, which is set to `NULL_VALUE`:
 
@@ -212,8 +212,8 @@ enum PbNull {
 ```
 
 Samples and values without any of the fields set are rejected.
-This also applies to values with a field that is not defined in this document (e.g. a type added in a future version),
-since protobuf decoders treat unknown fields of a `oneof` as if no field was set.
+Fields that are not defined in this document are [ignored](#decoding-rules), so a value of a type added in a future version
+is rejected too, unless one of the fields above is also set.
 
 #### Path
 
@@ -256,6 +256,7 @@ If a key appears multiple times, then the last entry is used.
 
 A timestamp is a `double` value of the seconds since January 1st, 1970 (UTC).
 Non-finite timestamps (NaN and infinity) are not allowed.
+Timestamps outside of the supported range of the receiver are clamped, see [timestamp range](../../Model.md#timestamp-range).
 The timestamps of a component must survive an encoding round trip, see [timestamp precision](../../Model.md#timestamp-precision).
 
 ## Request messages
@@ -337,12 +338,20 @@ In addition to the rules of the [protobuf encoding](https://protobuf.dev/program
 
 - **Unknown types:** Messages with an unknown [message type](#message-types), and samples or values without a known [value](#value) field, are rejected.
 - **Unknown fields:** Fields not defined in [soil.proto](soil.proto) are ignored, as is the `data` field in messages other than data messages.
-- **Duplicate fields:** If a field appears multiple times, then the last occurrence is used, as specified by protobuf.
-  This also applies to multiple fields of the same `oneof`, and to duplicate keys of maps and child names of trees.
+  This applies to all data defined in this document, including [value encodings](#value-encoding).
+  As in protobuf, a known field with an unexpected [wire type](https://protobuf.dev/programming-guides/encoding/#structure) is also treated as an unknown field.
+- **Repeated occurrences:** Fields that appear multiple times are handled according to the standard protobuf behaviour:
+  - For scalar fields (numbers, enums, strings and bytes), the last occurrence is used.
+  - For message fields (e.g. `data`, `list` or `map`), all occurrences are [merged](https://protobuf.dev/programming-guides/encoding/#last-one-wins):
+    Their scalar fields are overwritten by later occurrences, their message fields are merged, and their `repeated` fields are concatenated.
+  - Of several fields of the same `oneof`, the one that appears last is used.
+    A message field is only merged with earlier occurrences that no other field of the `oneof` follows.
+  - For duplicate keys of maps and child names of trees, the last entry is used. The entries are not merged.
 - **Equivalent strings:** Strings that are equivalent according to Unicode canonical equivalence are treated as equal, as described in [strings and names](../../Model.md#strings-and-names). Equivalent child names and map keys are handled as duplicates.
 - **Strings:** Senders must write valid UTF-8. Receivers may reject messages with invalid UTF-8, as is the default for `proto3` in many protobuf libraries.
 - **Nesting:** Receivers may limit the nesting depth of trees, lists and maps, to prevent excessive resource usage. Messages exceeding the limit are rejected.
 - **Integers:** Integer values, ids, counts and depths that are too large for the receiver may be clamped to the supported range.
+  Senders may likewise clamp values that don't fit into the protobuf type of their field, and encode negative counts and depths as `0`.
 
 ## Examples
 
@@ -413,7 +422,9 @@ This is the same representation as a single element of a [list](#list).
 | `List(Int(1), "x")`     | `3A 09 0A 02 10 02 0A 03 22 01 78`   |
 | `Map("a" -> Int(1))`    | `42 09 0A 07 0A 01 61 12 02 10 02`   |
 
-The data must contain exactly one field of the `oneof`, and no other data.
+A tagged value is decoded like a `PbValue` within a message, following the [decoding rules](#decoding-rules):
+Unknown fields are ignored, and if several fields of the `oneof` appear, then the last one is used.
+Data that is not a valid protobuf message, or contains no field of the `oneof`, is rejected.
 
 ### Value content
 
@@ -432,4 +443,6 @@ The content is the payload of the corresponding `oneof` field, without the field
 | Map       | A serialized `PbMap`                                  | `Map("a" -> Int(1))`: `0A 07 0A 01 61 12 02 10 02` |
 
 The type must be provided when decoding, so the content is always decoded as the given type.
-The content extends to the end of the data, so no other data may follow it.
+The content extends to the end of the data.
+The contents of paths, lists and maps are protobuf messages, so the [decoding rules](#decoding-rules) apply to them, e.g. unknown fields are ignored.
+The contents of the other types can't be followed by any other data.
