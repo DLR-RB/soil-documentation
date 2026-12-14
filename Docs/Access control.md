@@ -9,85 +9,121 @@ The main philosophy of access restrictions is:
 This means that all functions should behave as if the restricted data is simply not present.
 This is true for all read operations, although it can't be fully implemented for write operations.
 
-## Approach
+ > For brevity, paths in this document are abbreviated using `.`, e.g. `a.b` represents the path `["a", "b"]`.
 
-Essentially, a component can determine how to interact with other components by checking if they are allowed to read or write specific paths.
-The access control logic can therefore be covered by only two functions:
+The approach described here is implemented in [soil-security-swift](https://github.com/christophhagen/soil-security-swift).
+
+## Operations
+
+A component decides for each connected component which operations it may perform on which paths.
+There are three operations, which are permitted independently of each other:
+
+| Operation | Messages                                                                                                         |
+|:----------|:-----------------------------------------------------------------------------------------------------------------|
+| `read`    | [Request messages](Messages.md#data-request-message), and all data sent to the component (responses and subscription updates) |
+| `write`   | [Data messages](Messages.md#data-message) received from the component                                            |
+| `delete`  | [Deletion messages](Messages.md#data-deletion-message) received from the component                               |
+
+Permitting `write` doesn't imply `read` or `delete`, and vice versa.
+Data sent to subscribers counts as a `read`.
+Subscription messages require no permission, see [subscriptions](#subscriptions).
+
+The connected component is identified by the transport layer, or by an [authentication](Security.md#authentication).
+The access control logic can therefore be covered by a single function:
 
 ```
-canRead(component: ComponentId, path: Path) -> Bool
-canWrite(component: ComponentId, path: Path) -> Bool
+isPermitted(component: ComponentId, operation: Operation, path: Path) -> Bool
 ```
 
-These functions can be used for all interactions to determine appropriate behaviour.
-A suggestion for more complex scenarios can be found [below](#complex-access-api).
+## Policies
 
-## Incoming values
+The permissions of a component are defined by a policy.
+Policies use the same rules as [subscriptions](Subscriptions.md#composing-subscriptions), with an allow rule (like an inclusion) and a deny rule (like an exclusion) for each operation:
 
-A component that receives a [data message](Messages.md#data-message) calls `canWrite()` with the component id (determined by the transport layer) for the path of every node of the received tree that contains samples.
-The path of a node consists of the `path` within the message, followed by the names of the child nodes leading to it.
-Samples of a node can be saved (or forwarded) if the result for its path is `true`.
-Otherwise the component discards them, while the allowed parts of the tree are processed as usual.
+- A rule applies to its path, and to all paths up to `depth` levels below it. Without a depth, it covers the full sub-tree.
+- The deepest path with an applicable rule decides, so rules on deeper paths override rules on their parents.
+- For rules on the same path, the rule with the smaller depth takes precedence.
+- A rule replaces the opposite rule with the same path and depth.
+- Everything that isn't explicitly allowed is denied.
 
-> Checking only the `path` of the message is not sufficient.
-> The permission to write a path doesn't imply the permission to write the paths below it,
-> and a sender can reach any of them through the child nodes of the tree.
+For example, a policy may contain these rules:
+
+| Rule                                  | Effect                                                         |
+|:--------------------------------------|:---------------------------------------------------------------|
+| Allow `read` at `sensors`             | All data below `sensors` can be read                           |
+| Deny `read` at `sensors.internal`     | ... except for the sub-tree `sensors.internal`                 |
+| Allow all operations at `users.alice` | The component has full access to its own sub-tree              |
+| Allow `write` at `config` (depth `0`) | Only the node `config` can be written, but not its children    |
+
+Permissions may change while a connection is used, e.g. to revoke access.
+A change applies to all operations that are processed afterwards, including the data sent to existing subscriptions.
+
+## Filtering operations
+
+Denied parts of an operation are removed, instead of rejecting the whole operation.
+The permitted parts are processed as usual.
+
+The permission of each node is checked individually.
+Checking only the `path` of a message is not sufficient:
+The permission for a path doesn't imply the permission for the paths below it, and a message can reach any of them through the child nodes of its tree.
+The path of a node consists of the `path` of the message, followed by the names of the child nodes leading to it.
+
+### Writes
+
+When a component receives a [data message](Messages.md#data-message), it only stores (or forwards) the samples of the nodes that the sender may `write`.
+The samples of all other nodes are discarded.
 
 Since SOIL has no [acknowledgements](Messages.md#no-acknowledgements), the sender is not informed about discarded samples.
 Any feedback defined by the application (e.g. an echo of the data) should behave as if all data was saved (in accordance with the main philosophy above).
 Note that it's not possible to fully hide the missing write permissions from other components:
-They can request historic values to check if their data was actually stored.
+They can request the data to check if it was actually stored.
 This could only be prevented by saving all illegitimate writes separately, and provide them to the restricted component if needed.
 This would be a major effort with an increased attack surface for denial-of-service attacks, so it is not recommended in practice.
 
-It's also possible to implement clients that only save received values if they are in response to a request.
+### Reads
 
-> The `canWrite` function may be extended with a `wasRequested` argument.
+For a [request](Messages.md#data-request-message), the component only returns the parts of the tree that the requester may `read`:
 
-## Value requests
+- Samples are only included for permitted nodes.
+- Nodes without permission are kept without samples, if they lead to permitted nodes.
+  Otherwise they are removed.
+- This also applies to requests without samples (`count = 0`), so that the names of denied nodes aren't revealed.
 
-For received requests for values, the component should call `canRead()` for all paths that are part of the response,
-and limit the transmitted values to those that are allowed.
-If the restrictions cause the responses to be empty, then the component responds with a single empty message of the requested root path (see [responses](Messages.md#responses)).
+If no part of the requested tree is permitted, then the response is the same as for a path without data (see [responses](Messages.md#responses)).
 
-## Data deletion
+The data is filtered before the response is created.
+The response therefore only consists of permitted data, and is complete, with a correct `count`.
+Filtering the messages after they were created would remove some of them, and the requester would wait for messages that never arrive.
 
-A component that receives a [deletion message](Messages.md#data-deletion-message) calls `canWrite()` for all paths affected by the deletion,
-and only deletes the data that the component is allowed to modify.
+### Deletions
+
+For a [deletion message](Messages.md#data-deletion-message), the component only deletes the data of the nodes that the requester may `delete`.
 Unauthorized parts of the deletion are silently skipped, and no failures are reported back to the requesting component.
 
-As with incoming values, the restriction can't be fully hidden:
+As with writes, the restriction can't be fully hidden:
 If the requesting component has read access to the data that should be deleted, then it can request the data afterwards to check if the deletion was successful.
 
-## Subscriptions
+### Subscriptions
 
-Subscriptions for components should be accepted independent of the access rights of the component.
-This allows subscriptions to be established, and access to resources can be granted later.
+Subscriptions can be made for any path, independent of the access rights of the component.
+This allows subscriptions to be established before access is granted, and access can be granted (or revoked) later.
 It also simplifies the reasoning about the data to deliver, since components can simply subscribe to the full tree,
 and then receive only the data of paths where they have access.
 
-Due to this mechanism, a component needs to check the access manager before sending data to subscribers.
-As for [requests](#value-requests), `canRead()` is checked for all paths contained in the data, and only the allowed parts are sent.
+Before sending data to a subscriber, the component removes all parts of the data that the subscriber may not `read`, in the same way as for [reads](#reads).
+If nothing remains, then no update is sent.
 
-## Exclusions
+## Custom access control
 
-There are also no access rights involved when requesting exclusions.
+The policies above only depend on the path and the operation.
+Applications can implement other access models, e.g. rules that depend on:
 
-## History requests
+- the time, e.g. to limit access to certain hours,
+- attributes of the authenticated identity, e.g. the expiry of a token,
+- the history, e.g. to only allow reading the samples of the last 24 hours.
 
-Read access to the requested path is checked before the data is gathered.
-Components may introduce more fine-grained checks to limit the history, e.g. only provide the last 24 hours.
-The restricted interval should then be read from the database, and provided as usual.
-
-## Complex access API
-
-To cover more complex access rules a full API may look like this:
-
-```
-canWrite(component: ComponentId, path: Path, time: Timestamp, wasRequested: Bool) -> Bool
-canRead(component: ComponentId, path: Path, time: Timestamp) -> Bool
-canReadHistory(component: ComponentId, path: Path, start: Timestamp, end: Timestamp) -> Range<Timestamp>?
-```
+Such rules are not part of the standard policies.
+Custom access controls must still filter all operations as described [above](#filtering-operations), so that the restricted data remains invisible.
 
 ## Access data storage
 

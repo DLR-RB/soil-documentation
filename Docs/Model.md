@@ -47,6 +47,23 @@ Empty path components are allowed, but discouraged.
 SOIL defines no limits for the length of strings, path components and paths, or for the depth of trees.
 Implementations and applications should state the limits they support.
 
+Applications may restrict which strings they use as path components, e.g. to be compatible with other systems (like file systems or databases), or with [path strings](#path-strings).
+SOIL itself places no restrictions on them.
+
+### Path strings
+
+A path is a list of strings, not a single string (see the [FAQ](FAQ.md#why-are-paths-defined-as-lists-and-not-as-a-single-string-like-in-file-systems)).
+Paths can still be converted to strings, e.g. for display, by joining the components with a separator like `.` or `/`.
+
+Since path components are full UTF-8 strings, they can contain the separator themselves.
+A path string is therefore ambiguous without proper escaping:
+`a.b.c` may represent `["a", "b", "c"]`, `["a.b", "c"]`, or `["a", "b.c"]`.
+
+- Path strings without escaping should only be used for display, and should not be converted back to paths.
+- If path strings must be converted back to paths (e.g. to edit them as text), then the separator and the escape character in the components must be escaped.
+  For example, the JavaScript implementation escapes `/` and `\` in components with `\`, and writes empty components as `\e`.
+- SOIL defines no standard format for path strings. Components should exchange paths as lists, e.g. as [`Path` values](#value) or in the `path` field of messages.
+
 ## Sample
 
 A sample is the combination of a [Value](#value) with a timestamp.
@@ -112,3 +129,9 @@ Each child name exists only once in a node. If an encoded tree contains the same
 Nodes may exist without samples, e.g. as the parents of nodes with samples, or after all their samples were deleted.
 Components may choose whether they drop leaf nodes that have no samples and no children.
 [Requests](Messages.md#range-intervals-and-limiting) with a `count` of `0` return the existing nodes without their samples.
+
+## Mapping complex data
+
+The value types are intentionally simple.
+How other data (e.g. dates, identifiers, enumerations, or structures) is represented with these types is left to the applications.
+Some conventions used by the implementations are described in the [use cases](Use%20cases.md#mapping-complex-data).

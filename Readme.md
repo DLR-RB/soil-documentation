@@ -17,7 +17,8 @@ A system can then be viewed as a collection of components that create and receiv
 Using this abstract view allows SOIL to be used as a simple data distribution framework between different systems through simple adapters.
 The generic tree representation fits many use cases, and useful abstraction layers make it easy to reuse generic components.
 
-On top of the simple data distribution SOIL provides concepts and implementations to perform logging, configuration, storage, subscriptions, data management, and even supports relational data models with multi-party synchronization.
+On top of the simple data distribution, SOIL *can provide* logging, configuration, storage, subscriptions, data management, and even relational data models with multi-party synchronization.
+These are not separate features of SOIL, but applications of the same few concepts, see the [use cases](Docs/Use%20cases.md).
 Despite this myriad use cases, `SOIL`'s main aim is simplicity, by letting users choose which features to implement.
 
 > The name `SOIL` comes from the idea that data organized in `states` (S), where `outputs` (O) are produced based on some `inputs` (I) according to some `logic` (L).
@@ -63,6 +64,7 @@ There are already enough [competing standards](https://xkcd.com/927) out there.
 `SOIL` is best thought of as an *idea* on how interactions between systems can be viewed at an abstract level.
 It then establishes an abstract concept of data exchange, but still leaves room for variants to meet specific use cases.
 Finally, it provides some implementations that can be applied for various purposes, or serve as examples for own implementations.
+SOIL is therefore considered a concept first, and an implementation second: Components can also apply it with a subset of its features (see [limited implementations](Docs/Messages.md#limited-implementations)).
 The intent is to create systems that can be *adapted* to work with existing standards through lightweight interfacing components.
 
 #### Simple solutions for simple problems
@@ -88,6 +90,18 @@ This rigidity is often enforced in code or configuration, e.g. by only reading c
 #### Important terminology
 
 A brief description of the core terms can be found in the [glossary](Docs/Glossary.md).
+
+#### Data model
+
+The structure of the data (values, samples and trees) is described in the [data model](Docs/Model.md).
+
+#### Components
+
+The roles of components (e.g. receivers, storages and observables), and how they are used over connections, are described in [Components.md](Docs/Components.md).
+
+#### Use cases
+
+Examples of what can be built with SOIL (e.g. logging, configuration, storage and data models) are collected in the [use cases](Docs/Use%20cases.md).
 
 #### Frequently asked questions
 
@@ -125,6 +139,7 @@ These messages are described in more detail in [Messages.md](Docs/Messages.md).
 There are a few standardized message encodings available for SOIL.
 These are described in [Encodings](Docs/Encodings/Readme.md).
 For transport layers that only provide a stream of bytes, a [framing](Docs/Framing.md) is used to separate the encoded messages.
+How these layers form a connection is described in [Connections.md](Docs/Connections.md).
 
 #### Access control
 
@@ -133,3 +148,17 @@ The main principles and recommendations for access control are compiled [here](D
 #### Security considerations
 
 A short summary of security concepts and attacks related to SOIL can be found in [Security.md](Docs/Security.md).
+
+## Implementations
+
+The core concepts are implemented in several languages:
+
+| Language   | Repository                                                            | Description                                                         |
+|:-----------|:----------------------------------------------------------------------|:--------------------------------------------------------------------|
+| Swift      | [soil-core-swift](https://github.com/DLR-RB/soil-core-swift)          | The reference implementation                                        |
+| JavaScript | [soil-core-js](https://github.com/christophhagen/soil-core-js)        | For browsers and Node.js                                            |
+| Java       | [soil-core-java](https://github.com/DLR-RB/soil-core-java)          | Core implementation for Java                                        |
+| Python     | [soil-core-python](https://github.com/DLR-RB/soil-core-python)      | Core implementation for Python                                      |
+
+The supported encodings of each implementation are listed in [Encodings](Docs/Encodings/Readme.md#implementations).
+Additional libraries build on the core implementations, e.g. [soil-security-swift](https://github.com/christophhagen/soil-security-swift) for [security](Docs/Security.md) features, and [soil-model](https://github.com/christophhagen/soil-model) for relational data models.

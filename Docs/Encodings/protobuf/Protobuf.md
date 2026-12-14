@@ -4,7 +4,7 @@ This document specifies the SOIL message encoding using [Google Protocol Buffers
 The corresponding message definitions can be found in [soil.proto](soil.proto).
 All definitions are contained in the protobuf package `soil`, e.g. the message type is `soil.PbMessage`.
 
-> There is currently no reference implementation of this encoding in the SOIL core libraries.
+> This encoding is implemented in the Swift core library, and for Java and Python in separate repositories next to their core libraries, but not for JavaScript (see [implementations](../Readme.md#implementations)).
 
 ### Table of contents
 

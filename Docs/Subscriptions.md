@@ -18,6 +18,10 @@ Components can request to include sub-trees of the data, based on the paths.
 An inclusion of the path `a.b` will provide the component with updates to this path, as well as all paths contained within `a.b`, like `a.b.c`, or `a.b.e.f`.
 A subscriber will not receive updates outside of the inclusion, e.g. for `a`, `a.c`, or `a.c.b`.
 
+Subscriptions are opt-in:
+Paths without a matching inclusion are not part of the subscription, and an empty subscription (without any rules) includes nothing.
+A component therefore receives no updates until it sends an inclusion.
+
 ### Exclusions
 
 Conversely, exclusions specify which paths to ignore for the subscription.
@@ -54,6 +58,49 @@ Inclusions and exclusions can be combined according to some simple rules:
 
 An "earlier" rule is one that the component processed earlier.
 If the transport layer doesn't preserve the [message order](Messages.md#message-order), then rules sent in quick succession may be applied in a different order than they were sent.
+
+## Lifetime of subscriptions
+
+A subscription belongs to a [connection](Connections.md#lifecycle), and lasts until the connection is closed.
+When exactly a connection is closed depends on the transport layer.
+A component that connects again starts with an empty subscription, and needs to send its subscription rules again.
+
+## Subscription updates
+
+Subscription updates are [data messages](Messages.md#data-message) without an `id`, which an observable component sends when it receives data that matches the subscription.
+
+- **Content:** Updates contain the data that the observed component received, i.e. usually samples that were not present on the component before.
+  A component may also forward samples that it already had, e.g. if the same data is written to it again.
+- **Historic data:** Updates may contain historic data, i.e. samples with timestamps older than the current value, e.g. if a component writes data that it recorded earlier.
+  The newest sample of an update is therefore not necessarily the current value of the node.
+- **Trimmed:** Updates are trimmed to the subscription, so they only contain the samples of included paths.
+  They contain no empty nodes, i.e. nodes without samples are only included as parents of nodes with samples.
+- **Structure:** The structure of the data (e.g. nodes without samples) is not communicated by subscriptions.
+  It can be discovered with [requests](Messages.md#range-intervals-and-limiting) with a `count` of `0`.
+- **Responses:** [Responses](Messages.md#responses) to requests (data messages with an `id`) are not subscription updates, and are not forwarded to the receivers of subscriptions.
+
+### Deletions
+
+Deletions are currently not communicated to subscribers.
+A subscriber that needs to know about deleted data must request the data again.
+This may change in the future.
+
+## Echoes
+
+An observable component sends all matching data to a subscriber, independent of where the data came from.
+This creates "echoes" in some setups, which must be considered when designing a system:
+
+- A component that writes data to an observable component, and is also subscribed to the same paths, receives its own data back as a subscription update.
+  This also applies to components that [share a storage](Components.md#sharing-a-storage-between-subscribers).
+- Two components that forward each other's data can create infinite loops, e.g. two storages that synchronize with each other via subscriptions:
+  Each update that one storage receives is written to the other one, which sends it back as an update.
+
+Components should therefore either:
+
+- avoid overlapping subscriptions and writes, e.g. by subscribing only to the paths written by other components, or
+- detect and drop data they already have, e.g. by only forwarding samples that are not yet present (since a node holds only [one sample per timestamp](Model.md#unique-timestamps)).
+
+Note that an echo may also be useful, e.g. as feedback that a command was received (see [no acknowledgements](Messages.md#no-acknowledgements)).
 
 ## Responses to subscription requests
 
