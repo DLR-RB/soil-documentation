@@ -87,6 +87,10 @@ This rigidity is often enforced in code or configuration, e.g. by only reading c
 
 ## Further documentation
 
+#### Getting started
+
+The [tutorial](Docs/Tutorial.md) builds a first small system step by step: modelling the data, subscribing, sending and requesting values.
+
 #### Important terminology
 
 A brief description of the core terms can be found in the [glossary](Docs/Glossary.md).
